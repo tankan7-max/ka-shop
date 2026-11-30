@@ -101,6 +101,29 @@
   .note { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--brand-soft); color: #14594f; font-size: 14px; }
   .note.warn { background: #fff4d6; color: var(--warn); }
 
+  #inspect { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border-radius: 0; background: radial-gradient(120% 90% at 50% 38%, #2e404a 0%, #162025 68%, #0d1215 100%); color: #fff; overflow: hidden; }
+  #inspect[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  #in-stage { position: relative; width: 100%; min-height: 0; }
+  #in-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none !important; outline: none; }
+  #in-canvas.drag { cursor: grabbing; } #in-canvas:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+  #in-load { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 600; color: #cfd8dc; pointer-events: none; transition: opacity .3s; }
+  #in-load.done { opacity: 0; }
+  .in-close { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); right: 12px; width: 44px; padding: 0; border-radius: 50%; border-color: transparent; background: rgba(255,255,255,.18); color: #fff; font-size: 24px; line-height: 1; }
+  .in-close:hover { background: rgba(255,255,255,.3); }
+  #in-bar { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  #in-bar button { min-height: 38px; padding: 4px 12px; font-size: 14px; border-radius: 999px; border-color: transparent; background: rgba(255,255,255,.16); color: #fff; }
+  #in-bar button:hover { background: rgba(255,255,255,.28); }
+  #in-bar button[aria-pressed="true"] { background: #fff; color: #14594f; font-weight: 700; }
+  #in-info { width: min(640px, calc(100% - 20px)); margin: 0 0 calc(12px + var(--safe-b)); padding: 14px 18px 16px; border-radius: 22px; background: rgba(14,22,26,.62); border: 1px solid rgba(255,255,255,.13); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3); box-shadow: 0 16px 48px rgba(0,0,0,.4); }
+  .in-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  #in-name { margin: 0; font-size: 20px; line-height: 1.2; } #in-meta { margin: 3px 0 0; color: #cfd8dc; font-size: 14px; }
+  #in-price { font-size: 24px; font-weight: 800; color: #ffd54f; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #in-price s { display: block; font-size: 13px; font-weight: 400; color: #b6c2c7; text-align: right; }
+  #in-hint { margin: 8px 0 10px; font-size: 13px; color: #aab8be; }
+  #in-added { margin: 0 0 10px; padding: 7px 12px; border-radius: 12px; background: #8be3a2; color: #0d2b14; font-weight: 700; font-size: 14px; }
+  .in-acts { display: flex; flex-wrap: wrap; gap: 8px; } .in-acts .primary { flex: 1 1 160px; }
+  .in-acts button:not(.primary) { color: var(--ink); } #in-add.added { background: #2e9e57; border-color: #2e9e57; }
+  @media (max-width: 520px) { #in-name { font-size: 18px; } .in-acts button { flex: 1 1 auto; } #in-hint { display: none; } }
   .drawer-bg { position: fixed; inset: 0; z-index: 30; background: rgba(20,30,35,.45); }
   #bag { position: fixed; z-index: 31; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); background: #fff; display: flex; flex-direction: column; box-shadow: -8px 0 30px rgba(20,30,35,.25); transform: translateX(105%); transition: transform .25s ease; visibility: hidden; }
   #bag.open { transform: none; visibility: visible; }
@@ -203,6 +226,26 @@
     <button class="primary" type="button" id="checkout-btn">Check out</button>
   </footer>
 </aside>
+
+<dialog id="inspect" aria-labelledby="in-name">
+  <div id="in-stage">
+    <canvas id="in-canvas" tabindex="0" role="img" aria-label="The item in 3D. Drag to turn it, scroll or pinch to zoom. Arrow keys turn it, plus and minus zoom."></canvas>
+    <div id="in-load" role="status">Loading the 3D view…</div>
+    <button type="button" id="in-x" class="in-close" aria-label="Close the 3D view">×</button>
+    <div id="in-bar" role="toolbar" aria-label="View controls">
+      <button type="button" id="in-spin" aria-pressed="true" title="Turn automatically">⟳ Spin</button>
+      <button type="button" data-v="front">Front</button><button type="button" data-v="side">Side</button><button type="button" data-v="back">Back</button><button type="button" data-v="top">Top</button>
+      <button type="button" id="in-out" aria-label="Zoom out" title="Zoom out">−</button><button type="button" id="in-in" aria-label="Zoom in" title="Zoom in">+</button>
+      <button type="button" id="in-reset" title="Back to the starting view">Reset</button>
+    </div>
+  </div>
+  <div id="in-info">
+    <div class="in-row"><div><h2 id="in-name"></h2><p id="in-meta"></p></div><div id="in-price"></div></div>
+    <p id="in-hint">Drag to turn it round · scroll or pinch to zoom · double-tap to reset</p>
+    <p id="in-added" role="status" hidden></p>
+    <div class="in-acts"><button type="button" class="primary" id="in-add">Add to bag</button><button type="button" id="in-details">Photos and details</button><button type="button" id="in-close">Close</button></div>
+  </div>
+</dialog>
 
 <dialog id="checkout" aria-labelledby="co-title">
   <form class="pad order" id="co-form" method="dialog">
@@ -319,7 +362,7 @@ function openItem(it) {
       facts,
       it.description ? el('p', { className: 'desc', textContent: it.description }) : '',
       it.sold ? el('p', { className: 'note warn', textContent: 'This item has been sold.' }) : it.reserved ? el('p', { className: 'note warn', textContent: 'This item is reserved for someone. Message the seller on WhatsApp in case it comes back.' }) : el('p', { className: 'note', textContent: 'One of a kind: only one available.' }),
-      el('div', { className: 'actions' }, add, hasWebGL && mode !== '3d' ? el('button', { type: 'button', textContent: '🚶 See it in the shop', onclick: () => { $('item').close(); setMode('3d', it); } }) : '')));
+      el('div', { className: 'actions' }, add, hasWebGL ? el('button', { type: 'button', textContent: '🔍 Inspect in 3D', onclick: () => { $('item').close(); openInspect(it); } }) : '', hasWebGL && mode !== '3d' ? el('button', { type: 'button', textContent: '🚶 See it in the shop', onclick: () => { $('item').close(); setMode('3d', it); } }) : '')));
   show(0); $('item').showModal();
 }
 
@@ -692,6 +735,105 @@ function buildWorld(THREE, MM) {
   return api;
 }
 
+// =====================================================================================
+// Inspect: look at one item in 3D, up close, from every side. Uses the same model (and settings) as the shelf.
+// =====================================================================================
+const KIT = { p: null };
+function loadKit() { if (!KIT.p) KIT.p = Promise.all([import('./vendor/three.module.min.js'), import('./thrift-model.js')]).then(([THREE, MM]) => ({ THREE, MM })).catch(e => { KIT.p = null; throw e; }); return KIT.p; }
+const INS = { it: null, r: null, raf: 0, yaw: 0.6, pitch: 0.25, zoom: 1, spin: true, dirty: true, last: 0, pointers: new Map(), pinch: 0, tween: null, token: 0, addTimer: 0 };
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const dimsText = m => { const z = m.size; return `${+z.w.toFixed(1)} × ${+z.h.toFixed(1)} × ${+z.d.toFixed(1)} cm`; };
+function setInspectAdd() {
+  const it = INS.it, b = $('in-add'); if (!it) return; b.classList.remove('added'); b.disabled = !!(it.sold || it.reserved);
+  b.textContent = it.sold ? 'Sold' : it.reserved ? 'Reserved' : bag.has(it.id) ? 'Remove from bag' : 'Add to bag';
+}
+async function openInspect(it) {
+  if (!hasWebGL) { toast('3D is not available on this device.'); return; }
+  const token = ++INS.token; INS.it = it; INS.spin = !reducedMotion; INS.yaw = 0.6; INS.pitch = 0.25; INS.zoom = 1; INS.tween = null; INS.dirty = true;
+  $('in-name').textContent = it.name; $('in-price').textContent = ''; $('in-price').append(it.sold ? 'Sold' : it.reserved ? 'Reserved' : money(it.price), it.was > it.price && !it.sold && !it.reserved ? el('s', { textContent: money(it.was) }) : '');
+  $('in-meta').textContent = [it.condition, it.size ? 'size ' + it.size : '', it.category].filter(Boolean).join(' · '); $('in-added').hidden = true; $('in-load').classList.remove('done'); $('in-spin').setAttribute('aria-pressed', String(INS.spin));
+  setInspectAdd(); if (!$('inspect').open) $('inspect').showModal(); $('in-canvas').focus({ preventScroll: true });
+  let kit; try { kit = await loadKit(); } catch (e) { console.warn(e); $('in-load').textContent = 'The 3D view could not load. Try again, or use the photos.'; return; }
+  if (token !== INS.token) return;
+  const { THREE, MM } = kit;
+  if (!INS.r) {   // the viewer's own renderer and lights, made once
+    const canvas = $('in-canvas'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setClearColor(0x000000, 0);
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 0.05, 30);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x4a5a62, 1.25)); const key = new THREE.DirectionalLight(0xfff2df, 1.7); key.position.set(2, 3, 4); scene.add(key); const rim = new THREE.DirectionalLight(0xbfd9ff, 0.8); rim.position.set(-3, 1.5, -2.5); scene.add(rim);
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.6, 48), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.002; scene.add(shadow);
+    INS.r = { THREE, MM, renderer, scene, camera, shadow, model: null, size: 1 };
+    window.addEventListener('resize', () => { if ($('inspect').open) { insResize(); INS.dirty = true; } });
+  }
+  const R = INS.r; if (R.model) { R.scene.remove(R.model.group); R.model.dispose(); R.model = null; }
+  const spec = MM.normalizeModel(it.model, it), model = new MM.ThriftModel(spec, { aniso: 4, detail: 'high', item: it });
+  // Bring it up to a good size for looking at: its longest side becomes 1 unit, and it stands on the floor.
+  const big = Math.max(model.box.w, model.box.h, model.box.d, 1e-6), k = 1 / big; model.group.scale.setScalar(k); R.model = model; R.size = 1; R.dims = { w: model.box.w * k, h: model.box.h * k, d: model.box.d * k };
+  R.scene.add(model.group); R.shadow.scale.setScalar(Math.max(0.5, Math.max(R.dims.w, R.dims.d) * 1.05)); $('in-meta').textContent = [it.condition, it.size ? 'size ' + it.size : '', dimsText(spec)].filter(Boolean).join(' · ');
+  insResize(); INS.dirty = true; cancelAnimationFrame(INS.raf); INS.last = 0; INS.raf = requestAnimationFrame(insTick);
+  $('in-load').classList.add('done');
+  // Its photos (and a .glb file) arrive a moment later and are drawn onto it.
+  const ph = it.photos || [];
+  if (spec.kind === 'glb') { if (spec.glb) MM.loadGlb(spec.glb).then(o => { if (token === INS.token && R.model === model) { model.setGlb(o); INS.dirty = true; } }).catch(() => {}); }
+  else { const idxs = [...new Set([spec.tex.src, spec.tex.mode === 'split' ? spec.tex.src2 : null].filter(i => i !== null && ph[i]))];
+    if (idxs.length) Promise.all(idxs.map(i => MM.loadImage(ph[i]))).then(list => { if (token !== INS.token || R.model !== model) return; const arr = []; idxs.forEach((i, j) => { arr[i] = list[j]; }); model.setImages(arr); INS.dirty = true; }); }
+}
+function insResize() {
+  const R = INS.r, c = $('in-canvas'), w = c.clientWidth || 1, h = c.clientHeight || 1; if (!R) return;
+  R.renderer.setSize(w, h, false); R.camera.aspect = w / h; R.camera.updateProjectionMatrix();
+}
+function insTick(now) {
+  INS.raf = requestAnimationFrame(insTick); const R = INS.r; if (!R || !$('inspect').open) return;
+  const dt = Math.min(0.05, (now - (INS.last || now)) / 1000); INS.last = now;
+  if (INS.tween) { const t = Math.min(1, (now - INS.tween.t0) / 450), e = 1 - Math.pow(1 - t, 3), T = INS.tween; INS.yaw = T.y0 + (T.y1 - T.y0) * e; INS.pitch = T.p0 + (T.p1 - T.p0) * e; INS.zoom = T.z0 + (T.z1 - T.z0) * e; if (t >= 1) INS.tween = null; INS.dirty = true; }
+  else if (INS.spin && !INS.pointers.size) { INS.yaw += dt * 0.55; INS.dirty = true; }
+  if (!INS.dirty) return; INS.dirty = false; insDraw();
+}
+function insDraw() {
+  const R = INS.r; if (!R || !R.model) return;
+  const d = R.dims, mid = d.h / 2, fitD = Math.max(d.h * 1.25, d.w * 1.1, d.d * 1.1, 0.8), aspect = R.camera.aspect, dist = (fitD / Math.tan(R.camera.fov * Math.PI / 360) * (aspect < 1 ? 1 / Math.max(aspect, 0.5) * 0.9 : 0.8)) / INS.zoom;
+  R.model.group.rotation.y = INS.yaw;   // turning the item itself keeps the lights where they are, like a turntable
+  R.camera.position.set(0, mid + Math.sin(INS.pitch) * dist, Math.cos(INS.pitch) * dist); R.camera.lookAt(0, mid * 0.92, 0);
+  R.renderer.render(R.scene, R.camera);
+}
+function insGo(y, p, z) { if (reducedMotion) { INS.yaw = y; INS.pitch = p; INS.zoom = z; INS.dirty = true; return; } INS.tween = { t0: performance.now(), y0: INS.yaw, y1: y0wrap(INS.yaw, y), p0: INS.pitch, p1: p, z0: INS.zoom, z1: z }; INS.dirty = true; }
+const y0wrap = (from, to) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from));   // turn the short way round
+function insStopSpin() { INS.spin = false; $('in-spin').setAttribute('aria-pressed', 'false'); }
+{
+  const c = $('in-canvas'), pts = INS.pointers;
+  c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); INS.tween = null; c.classList.add('drag'); insStopSpin(); if (pts.size === 2) { const [a, b] = [...pts.values()]; INS.pinch = Math.hypot(a.x - b.x, a.y - b.y); } });
+  c.addEventListener('pointermove', e => {
+    const q = pts.get(e.pointerId); if (!q) return; const dx = e.clientX - q.x, dy = e.clientY - q.y; q.x = e.clientX; q.y = e.clientY;
+    if (pts.size === 1) { INS.yaw += dx * 0.0085; INS.pitch = Math.max(-1.2, Math.min(1.45, INS.pitch + dy * 0.0075)); }
+    else if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (INS.pinch) INS.zoom = Math.max(0.5, Math.min(4, INS.zoom * d / INS.pinch)); INS.pinch = d; }
+    INS.dirty = true;
+  });
+  const up = e => { pts.delete(e.pointerId); INS.pinch = 0; if (!pts.size) c.classList.remove('drag'); }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  c.addEventListener('wheel', e => { e.preventDefault(); INS.zoom = Math.max(0.5, Math.min(4, INS.zoom * Math.exp(-e.deltaY * 0.0014))); insStopSpin(); INS.dirty = true; }, { passive: false });
+  c.addEventListener('dblclick', () => { insStopSpin(); insGo(0.6, 0.25, 1); });
+  let lastTap = 0; c.addEventListener('pointerup', e => { if (e.pointerType === 'touch') { const t = Date.now(); if (t - lastTap < 320) { insStopSpin(); insGo(0.6, 0.25, 1); } lastTap = t; } });   // a double tap resets the view on a phone too
+  c.addEventListener('keydown', e => {
+    const k = { ArrowLeft: () => INS.yaw -= 0.15, ArrowRight: () => INS.yaw += 0.15, ArrowUp: () => INS.pitch = Math.min(1.45, INS.pitch + 0.1), ArrowDown: () => INS.pitch = Math.max(-1.2, INS.pitch - 0.1), '+': () => INS.zoom = Math.min(4, INS.zoom * 1.12), '=': () => INS.zoom = Math.min(4, INS.zoom * 1.12), '-': () => INS.zoom = Math.max(0.5, INS.zoom / 1.12), 0: () => insGo(0.6, 0.25, 1) }[e.key];
+    if (k) { e.preventDefault(); k(); INS.tween = null; if (e.key !== '0') insStopSpin(); INS.dirty = true; }
+  });
+  $('in-spin').onclick = () => { INS.spin = !INS.spin; $('in-spin').setAttribute('aria-pressed', String(INS.spin)); INS.tween = null; INS.dirty = true; };
+  $('in-in').onclick = () => { INS.zoom = Math.min(4, INS.zoom * 1.25); INS.dirty = true; }; $('in-out').onclick = () => { INS.zoom = Math.max(0.5, INS.zoom / 1.25); INS.dirty = true; };
+  $('in-reset').onclick = () => { insStopSpin(); insGo(0.6, 0.25, 1); };
+  document.querySelectorAll('#in-bar [data-v]').forEach(b => b.onclick = () => { insStopSpin(); const v = { front: [0, 0.04], side: [Math.PI / 2, 0.04], back: [Math.PI, 0.04], top: [INS.yaw, 1.45] }[b.dataset.v]; insGo(v[0], v[1], INS.zoom); });
+}
+function closeInspect() { $('inspect').close(); }
+$('in-x').onclick = closeInspect; $('in-close').onclick = closeInspect;
+$('in-details').onclick = () => { const it = INS.it; closeInspect(); if (it) openItem(it); };
+$('in-add').onclick = () => {
+  const it = INS.it; if (!it || it.sold || it.reserved) return; toggleBag(it); setInspectAdd(); const inBag = bag.has(it.id), b = $('in-add'), m = $('in-added');   // the page toast sits under this window, so confirm here
+  b.classList.toggle('added', inBag); b.textContent = inBag ? '✓ In your bag' : 'Add to bag'; m.textContent = inBag ? `${it.name} is in your bag.` : `${it.name} was taken out of your bag.`; m.hidden = false;
+  clearTimeout(INS.addTimer); INS.addTimer = setTimeout(() => { m.hidden = true; setInspectAdd(); }, 1800);
+};
+$('inspect').addEventListener('close', () => {
+  INS.token++; cancelAnimationFrame(INS.raf); INS.pointers.clear(); clearTimeout(INS.addTimer);
+  if (INS.r && INS.r.model) { INS.r.scene.remove(INS.r.model.group); INS.r.model.dispose(); INS.r.model = null; }
+  if (mode === '3d' && WORLD.api) WORLD.api.focus();
+});
+
 // --- Switching between the 3D shop and the list ---
 const VIEW_KEY = 'pre-loved-corner-view';
 let mode = 'list';
@@ -757,7 +899,8 @@ async function liveItems() {
   const qs = new URLSearchParams(location.search), want = qs.get('item'), it = want && items.find(i => i.id === want);
   const pref = qs.get('view') || (store.get(VIEW_KEY) === 'list' ? 'list' : '3d');
   if (hasWebGL && pref !== 'list') await setMode('3d', null);
-  if (it) openItem(it);
+  const insId = qs.get('inspect'), ins = insId && items.find(i => i.id === insId);
+  if (ins) openInspect(ins); else if (it) openItem(it);
 })();
 </script>
 </body>

@@ -227,7 +227,8 @@ export class ThriftModel {
     return this.material(0xffffff, {}, makeTexture(img, t, aspect, this.spec.look.color, { aniso: this.aniso, repeat: rep }));
   }
   assemble() {
-    this.clear(); const parent = this.group.parent; if (parent) parent.remove(this.group);   // measure it on its own, away from whatever shelf it stands on, so its size is not mixed up with the shelf's position
+    this.clear(); const parent = this.group.parent; if (parent) parent.remove(this.group);   // measure it on its own, away from whatever shelf it stands on...
+    const keep = { p: this.group.position.clone(), q: this.group.quaternion.clone(), s: this.group.scale.clone() }; this.group.position.set(0, 0, 0); this.group.quaternion.identity(); this.group.scale.set(1, 1, 1);   // ...and without any enlargement or turn a viewer has given it, so its size is its own
     const S = this.spec, { w, h, d } = S.size, L = S.look, sh = S.shape, A = S.acc, body = new THREE.Group(), obj = new THREE.Group();
     const baseH = A.base && S.kind !== 'glb' ? h * A.baseH / 100 : 0, lidH = A.lid && (S.kind === 'round' || S.kind === 'block') ? h * A.lidH / 100 : 0;
     body.position.y = baseH; obj.add(body); this.content.add(obj);
@@ -253,6 +254,7 @@ export class ThriftModel {
     this.content.updateMatrixWorld(true); const b3 = new THREE.Box3().setFromObject(this.content), s3 = b3.getSize(new THREE.Vector3()), c3 = b3.getCenter(new THREE.Vector3());
     this.box = { w: s3.x, h: s3.y, d: s3.z, cx: c3.x, cy: c3.y, cz: c3.z };
     this.meshes.forEach(m => { m.userData.item = this.group.userData.item; });
+    this.group.position.copy(keep.p); this.group.quaternion.copy(keep.q); this.group.scale.copy(keep.s);
     if (parent) parent.add(this.group);
   }
   buildBlock(parent, S, color) {
