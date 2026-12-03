@@ -92,32 +92,6 @@
       "category": "Biscuits & cookies"
     },
     {
-      "id": "hello-panda-milk",
-      "name": "Hello Panda Milk",
-      "category": "Biscuits & cookies",
-      "price_sgd": 1.5,
-      "pack": "1 pack, 35g",
-      "model": {
-        "type": "box",
-        "color": 2792847,
-        "depth": 0.06,
-        "shape": "bag",
-        "width": 0.2,
-        "height": 0.26
-      },
-      "texture": {
-        "description": "Meiji Hello Panda biscuits, milk flavour pack photo",
-        "image_url": "https://vwokjpnlduzdomsnmqls.supabase.co/storage/v1/object/public/product-files/hello-panda-milk/front-mwnj0zaj.png",
-        "type": "image",
-        "fit": "cover",
-        "scale": 2
-      },
-      "reference": {
-        "note": "Shopee Singapore single 35g pack listed at SGD 1.30",
-        "source_url": "https://shopee.sg/Meiji-Hello-Panda-Biscuits-35g-pack-Chocolate-Milk-Strawberry-Biscuit-Assorted-Flavours-i.435361035.22368202347"
-      }
-    },
-    {
       "id": "cocque-de-asses",
       "model": {
         "type": "box",
@@ -201,22 +175,23 @@
       "id": "mo-yu-shuang-mala",
       "model": {
         "type": "box",
-        "color": 13840175,
-        "depth": 0.08,
-        "shape": "bag",
-        "width": 0.34,
-        "height": 0.44
+        "badge": "popular",
+        "color": 16746496,
+        "depth": 0.16,
+        "shape": "box",
+        "width": 0.44,
+        "height": 0.38
       },
-      "name": "Mo yu shuang Mala flavour",
-      "pack": "1 pack, 50g",
-      "price_sgd": 3.2,
+      "name": "Mo Yu Shuang Mala Wei Long",
+      "pack": "1 box, 20 x 18g packs",
+      "price_sgd": 10,
       "reference": {
         "note": "Shopee Singapore single 50g pack listed at SGD 3.16",
         "source_url": "https://shopee.sg/Weilong-Konjac-Shuang-Weilong-Mo-Yu-Shuang-50g-i.1291062615.26854037532"
       },
       "texture": {
         "description": "Weilong Mo Yu Shuang mala konjac snack pack photo",
-        "image_url": "https://vwokjpnlduzdomsnmqls.supabase.co/storage/v1/object/public/product-files/mo-yu-shuang-mala/front-mwtcpib1.jpg",
+        "image_url": "https://vwokjpnlduzdomsnmqls.supabase.co/storage/v1/object/public/product-files/mo-yu-shuang-mala/front-mwvlknq8.jpg",
         "source_url": "https://shopee.sg/Weilong-Konjac-Shuang-Weilong-Mo-Yu-Shuang-50g-i.1291062615.26854037532",
         "type": "image",
         "fit": "cover"
@@ -231,8 +206,8 @@
         "color": 16773845,
         "depth": 0.22,
         "shape": "bag",
-        "width": 0.5,
-        "height": 0.32
+        "width": 0.6,
+        "height": 0.34
       },
       "name": "Korean seaweed",
       "pack": "1 pack, 40g",
@@ -330,7 +305,7 @@
       "id": "pringles-sco",
       "name": "Pringles Sour Cream & Onion",
       "category": "Chips & crisps",
-      "price_sgd": 4.0,
+      "price_sgd": 4,
       "pack": "1 tube, 134g",
       "model": {
         "type": "cylinder",
@@ -356,7 +331,7 @@
       "id": "pringles-original-small",
       "name": "Pringles Original (small)",
       "category": "Chips & crisps",
-      "price_sgd": 2.0,
+      "price_sgd": 2,
       "pack": "1 tube, 42g",
       "model": {
         "type": "cylinder",
@@ -458,16 +433,19 @@
       "pack": "1 pack, 60g",
       "model": {
         "type": "box",
-        "color": 16766464,
-        "depth": 0.14,
+        "color": 6363260,
+        "depth": 0.1,
         "shape": "bag",
-        "width": 0.4,
-        "height": 0.45
+        "width": 0.27,
+        "height": 0.41
       },
       "texture": {
         "type": "image",
         "description": "Pack art drawn by the shop from the product name and colour. Add an image_url here to use your own photo.",
-        "image_url": "https://vwokjpnlduzdomsnmqls.supabase.co/storage/v1/object/public/product-files/super-ring/front-mwp162bw.jpg"
+        "image_url": "https://vwokjpnlduzdomsnmqls.supabase.co/storage/v1/object/public/product-files/super-ring/front-mwp162bw.jpg",
+        "fit": "cover",
+        "scale": 1.4,
+        "offset_x": 0.1
       },
       "reference": {
         "note": "Estimated typical Singapore supermarket shelf price (not checked against a live listing). Confirm before selling."
@@ -870,7 +848,7 @@
       "id": "mentos-mint",
       "name": "Mentos Mint",
       "category": "Sweets & mints",
-      "price_sgd": 1.0,
+      "price_sgd": 1,
       "pack": "1 roll, 37.5g",
       "model": {
         "type": "box",
@@ -1132,20 +1110,22 @@
       "id": "100plus-can",
       "name": "100Plus Original (can)",
       "category": "Drinks",
-      "price_sgd": 1.0,
+      "price_sgd": 1,
       "pack": "1 can, 325ml",
       "model": {
         "type": "cylinder",
         "color": 1402304,
-        "depth": 0.2,
+        "depth": 0.15,
         "shape": "can",
-        "width": 0.2,
-        "height": 0.36
+        "width": 0.15,
+        "height": 0.39
       },
       "texture": {
         "type": "image",
         "description": "Pack art drawn by the shop from the product name and colour. Add an image_url here to use your own photo.",
-        "image_url": "https://vwokjpnlduzdomsnmqls.supabase.co/storage/v1/object/public/product-files/100plus-can/front-mwp1yf53.jpg"
+        "image_url": "https://vwokjpnlduzdomsnmqls.supabase.co/storage/v1/object/public/product-files/100plus-can/front-mwtipgut.jpg",
+        "fit": "cover",
+        "scale": 0.7
       },
       "reference": {
         "note": "Estimated typical Singapore supermarket shelf price (not checked against a live listing). Confirm before selling."
@@ -1294,25 +1274,51 @@
       }
     },
     {
-      "id": "panadol",
-      "name": "Panadol",
-      "category": "Pharmacy",
-      "price_sgd": 5.3,
-      "pack": "1 box, 16 tablets",
+      "id": "hello-panda-milk",
+      "name": "Hello Panda Milk",
+      "category": "Biscuits & cookies",
+      "price_sgd": 1.5,
+      "pack": "1 pack, 35g",
       "model": {
         "type": "box",
         "color": 2792847,
-        "depth": 0.12,
+        "depth": 0.06,
+        "shape": "bag",
+        "width": 0.2,
+        "height": 0.26
+      },
+      "texture": {
+        "description": "Meiji Hello Panda biscuits, milk flavour pack photo",
+        "image_url": "https://vwokjpnlduzdomsnmqls.supabase.co/storage/v1/object/public/product-files/hello-panda-milk/front-mwnj0zaj.png",
+        "type": "image",
+        "fit": "cover",
+        "scale": 2
+      },
+      "reference": {
+        "note": "Shopee Singapore single 35g pack listed at SGD 1.30",
+        "source_url": "https://shopee.sg/Meiji-Hello-Panda-Biscuits-35g-pack-Chocolate-Milk-Strawberry-Biscuit-Assorted-Flavours-i.435361035.22368202347"
+      }
+    },
+    {
+      "id": "panadol",
+      "name": "Panadol Extra",
+      "category": "Pharmacy",
+      "price_sgd": 9.8,
+      "pack": "1 box, 20 tablets",
+      "model": {
+        "type": "box",
+        "badge": "popular",
+        "color": 16711680,
+        "depth": 0.03,
         "shape": "box",
-        "width": 0.3,
-        "height": 0.22
+        "width": 0.29,
+        "height": 0.12
       },
       "texture": {
         "description": "Panadol Original tablets pack photo",
-        "image_url": "https://vwokjpnlduzdomsnmqls.supabase.co/storage/v1/object/public/product-files/panadol/front-mwnl9rnl.jpg",
+        "image_url": "https://vwokjpnlduzdomsnmqls.supabase.co/storage/v1/object/public/product-files/panadol/front-mwucpvli.jpg",
         "type": "image",
-        "fit": "cover",
-        "scale": 1.3
+        "fit": "cover"
       },
       "reference": {
         "note": "FairPrice Panadol Original 16 tablets listed at SGD 4.80 (search snapshot, 19 Nov 2026); shop price set at SGD 5.30"
@@ -1322,7 +1328,7 @@
       "id": "strepsils-honey-lemon",
       "name": "Strepsils Honey & Lemon",
       "category": "Pharmacy",
-      "price_sgd": 8.0,
+      "price_sgd": 8,
       "pack": "1 box, 24 lozenges",
       "model": {
         "type": "box",
@@ -1342,6 +1348,27 @@
       "reference": {
         "note": "FairPrice Strepsils Lozenges Box - Soothing (Honey & Lemon) 24 per pack listed at SGD 7.30 (search snapshot, 19 Nov 2026); shop price set at SGD 8.00",
         "source_url": "https://www.fairprice.com.sg/brand/strepsils"
+      }
+    },
+    {
+      "name": "Haldiram's Aloo Bhujia",
+      "category": "Local & Asian snacks",
+      "price_sgd": 2.6,
+      "pack": "1 pack, 150g",
+      "id": "haldiram-s-aloo-bhujia",
+      "model": {
+        "type": "box",
+        "color": 13840175,
+        "depth": 0.08,
+        "shape": "bag",
+        "width": 0.34,
+        "height": 0.42
+      },
+      "texture": {
+        "type": "image",
+        "image_url": "https://vwokjpnlduzdomsnmqls.supabase.co/storage/v1/object/public/product-files/haldiram-s-aloo-bhujia/front-mx7jky5o.jpg",
+        "scale": 1.4,
+        "offset_y": -0.05
       }
     }
   ],
