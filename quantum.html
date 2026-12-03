@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Absorption spectra — quantum chemistry in your browser</title>
+<style>
+  :root { --ink: #1d2327; --muted: #5f6b70; --line: #dfe5e4; --brand: #228174; --brand-dark: #1a6a60; --danger: #b3261e; --warn: #8a5a00; --bg: #f4f7f6; --card: #fff; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { touch-action: manipulation; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: var(--brand); color: #fff; padding: 16px 20px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 0; font-size: 14px; }
+  header a { color: #fff; }
+  main { max-width: 980px; margin: 0 auto; padding: 16px 16px 70px; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { touch-action: manipulation; cursor: pointer; border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 8px 14px; min-height: 40px; }
+  button.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 700; }
+  button.primary:hover { background: var(--brand-dark); }
+  button.small { min-height: 34px; padding: 3px 11px; font-size: 14px; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 12px 0; font-size: 14px; line-height: 1.5; }
+  .panel h2 { margin: 0 0 8px; font-size: 16px; }
+  .note { background: #fff8e8; border-color: #f0c27a; color: #5f4300; }
+  .err { background: #fdecea; border-color: #f5c6c2; color: #7a1f1a; font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+  .chips button { border-radius: 999px; min-height: 36px; padding: 4px 13px; font-size: 14px; }
+  .chips button[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 700; }
+  label { font-weight: 600; font-size: 14px; }
+  textarea { width: 100%; min-height: 130px; font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #fff; }
+  input[type="text"], input[type="number"], select { height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 16px; }
+  input[type="number"] { width: 90px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .rowf { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; margin: 8px 0; }
+  .rowf > div { display: flex; flex-direction: column; gap: 3px; }
+  #viewer { width: 100%; height: 260px; border: 1px solid var(--line); border-radius: 10px; background: #fbfdfc; touch-action: none; cursor: grab; display: block; }
+  #molinfo { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  progress { width: 100%; height: 14px; accent-color: var(--brand); }
+  #runinfo { color: var(--muted); font-size: 13px; min-height: 20px; }
+  #plot { width: 100%; height: 340px; display: block; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child, th:last-child, td:last-child { text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  .cols { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: end; }
+  .cols .sl { display: flex; flex-direction: column; gap: 2px; min-width: 150px; flex: 1 1 150px; }
+  .cols input[type=range] { width: 100%; accent-color: var(--brand); }
+  .tiny { font-size: 12.5px; color: var(--muted); }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre#log { max-height: 180px; overflow: auto; background: #f1f4f3; border-radius: 8px; padding: 8px; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Absorption spectra from quantum chemistry</h1>
+  <p>Choose or load a molecule, press Run, and the calculation happens in this browser tab. Nothing is uploaded. <a href="virtual-snack-shop.html">← Back to the shop</a></p>
+</header>
+<main>
+  <noscript><div class="panel err">This page needs JavaScript.</div></noscript>
+  <div id="fileWarn" class="panel err" hidden>Web Workers do not run from a file opened directly from disk. Open this page from the website, or start a local web server in this folder (for example <code>python3 -m http.server</code>).</div>
+
+  <section class="panel" aria-labelledby="h-mol">
+    <h2 id="h-mol">1. The molecule</h2>
+    <div class="chips" id="examples" role="group" aria-label="Example molecules"></div>
+    <div class="grid">
+      <div>
+        <label for="xyz">Atoms: XYZ format (element, then x y z in Ångström; the first two lines of a standard .xyz file are skipped automatically)</label>
+        <textarea id="xyz" spellcheck="false" placeholder="O 0.000 0.000 0.117&#10;H 0.000 0.757 -0.469&#10;H 0.000 -0.757 -0.469"></textarea>
+        <div class="rowf">
+          <div><label for="file">Upload a file (.xyz, .mol, .sdf, .pdb)</label><input type="file" id="file" accept=".xyz,.mol,.sdf,.pdb,.txt"></div>
+        </div>
+        <div class="rowf">
+          <div><label for="pcname">Or look up a name (PubChem)</label><input type="text" id="pcname" placeholder="e.g. toluene" autocomplete="off"></div>
+          <button type="button" id="pcgo" class="small">Look up</button>
+        </div>
+        <div class="rowf">
+          <div><label for="charge">Total charge</label><input type="number" id="charge" value="0" step="1" min="-4" max="4"></div>
+          <button type="button" id="parse" class="small">Use these atoms</button>
+        </div>
+        <div id="molmsg" role="status" class="tiny"></div>
+      </div>
+      <div>
+        <canvas id="viewer" role="img" aria-label="The molecule, drag to rotate"></canvas>
+        <div id="molinfo">No molecule yet.</div>
+      </div>
+    </div>
+    <p class="tiny">The shape you give is the shape used. Please give a sensible 3D geometry that includes the hydrogen atoms (a structure from PubChem or a modelling program is fine). Only closed-shell molecules (an even number of electrons) made of H to Ar are supported.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="h-set">
+    <h2 id="h-set">2. Settings and run</h2>
+    <div class="rowf">
+      <div><label for="basis">Basis set</label>
+        <select id="basis"><option value="STO-3G">STO-3G (fastest, roughest)</option><option value="3-21G">3-21G</option><option value="6-31G" selected>6-31G</option><option value="6-31G*">6-31G* (adds polarisation, slowest)</option></select></div>
+      <div><label for="nroots">Excited states</label><input type="number" id="nroots" value="10" min="1" max="40"></div>
+      <button type="button" id="run" class="primary" disabled>Run</button>
+      <button type="button" id="cancel" hidden>Cancel</button>
+    </div>
+    <div id="runinfo">Load a molecule first.</div>
+    <progress id="prog" max="1" value="0" hidden aria-label="Calculation progress"></progress>
+    <div id="stage" role="status" aria-live="polite" class="tiny"></div>
+    <div id="runerr" class="panel err" role="alert" hidden></div>
+    <details><summary>Calculation log</summary><pre id="log"></pre></details>
+  </section>
+
+  <section class="panel" id="results" hidden aria-labelledby="h-res">
+    <h2 id="h-res">3. Results</h2>
+    <div id="summary" class="tiny"></div>
+    <canvas id="plot" role="img" aria-label="Absorption spectrum plot"></canvas>
+    <div class="cols" style="margin-top:10px">
+      <div class="sl"><label for="fwhm">Line width (FWHM): <output id="fwhmO"></output></label><input type="range" id="fwhm" min="0.05" max="1.2" step="0.01" value="0.4"></div>
+      <div class="sl"><label for="shift">Energy shift: <output id="shiftO"></output></label><input type="range" id="shift" min="-2" max="1" step="0.05" value="0"></div>
+      <div class="sl"><label for="shape">Line shape</label><select id="shape"><option value="g">Gaussian</option><option value="l">Lorentzian</option></select></div>
+      <div class="sl"><label for="axis">Horizontal axis</label><select id="axis"><option value="nm">Wavelength (nm)</option><option value="eV">Energy (eV)</option></select></div>
+    </div>
+    <div class="rowf">
+      <button type="button" class="small" id="corr">Apply typical correction (−0.9 eV)</button>
+      <button type="button" class="small" id="dlCsv">Download spectrum (CSV)</button>
+      <button type="button" class="small" id="dlStates">Download states (CSV)</button>
+      <button type="button" class="small" id="dlPng">Download plot (PNG)</button>
+    </div>
+    <p class="tiny" id="shiftNote">The energy shift is a manual correction you choose; it is not part of the calculation. With the shift at 0 the plot is exactly what the program computed.</p>
+    <h3 style="font-size:15px;margin:14px 0 6px">Excited states</h3>
+    <div class="tablewrap"><table id="states"><thead><tr><th>#</th><th>Energy (eV)</th><th>Wavelength (nm)</th><th>Strength f</th><th>Main orbital jumps (share)</th></tr></thead><tbody></tbody></table></div>
+    <p class="tiny">f is the oscillator strength: about 1 is a very strong absorption, below 0.001 is effectively dark (this includes states a flat or symmetric molecule forbids). Orbitals are numbered from the lowest; HOMO is the highest occupied one.</p>
+  </section>
+
+  <section class="panel note" aria-labelledby="h-lim">
+    <h2 id="h-lim">What this is, and what it is not</h2>
+    <p><b>Method.</b> Restricted Hartree–Fock for the ground state, then configuration interaction with singles (CIS, also called the Tamm–Dancoff approximation) for the singlet excited states, in a small Gaussian basis set. The whole program is written in JavaScript and checked against the PySCF package: the energies and oscillator strengths agree to about five decimal places for water, formaldehyde, ethylene, butadiene, acetone, benzene and naphthalene.</p>
+    <p><b>Accuracy.</b> This is an early, cheap method. For the molecules I compared against experiment, the computed bright bands came out <b>0.5 to 1.6 eV too high in energy</b> (peaks too far into the ultraviolet), by an amount that changes from molecule to molecule. Use it for the shape of the spectrum, which states are bright and which are dark, and for comparing similar molecules. Do not use it to predict a colour or a wavelength to better than about ±1 eV. It handles vacuum only (no solvent), a single fixed geometry (no vibrations, so the lines are drawn with an assumed width), singlet states of closed-shell molecules, and no charge-transfer or Rydberg states done properly.</p>
+    <p><b>Size.</b> At most 120 basis functions (about 10 to 12 heavy atoms with 6-31G, fewer with 6-31G*). Larger jobs would run for a long time or run the browser out of memory.</p>
+  </section>
+</main>
+
+<script src="qchem-examples.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const MAXBF = 120, HARTREE_EV = 27.211386245988;
+const Z_OF = { H: 1, He: 2, Li: 3, Be: 4, B: 5, C: 6, N: 7, O: 8, F: 9, Ne: 10, Na: 11, Mg: 12, Al: 13, Si: 14, P: 15, S: 16, Cl: 17, Ar: 18 };
+function nbfFor(atoms, basis) {   // basis functions (cartesian d), used only for the size guard and time estimate; the engine counts exactly
+  return atoms.reduce((t, a) => { const z = Z_OF[a.sym], per = z <= 2 ? 1 : z <= 10 ? 2 : 3;
+    return t + (basis === 'STO-3G' ? [0, 1, 5, 9][per] : basis === '6-31G*' ? [0, 2, 15, 19][per] : [0, 2, 9, 13][per]); }, 0);
+}
+let mol = null, result = null, worker = null, rot = { a: 0.5, b: 0.3 };
+
+// ---------------------------------------------------------------- parsing
+function normSym(s) { s = s.trim(); return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); }
+function parseXYZ(text) {
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+  if (lines.length && /^\d+$/.test(lines[0])) lines.splice(0, 2);   // standard .xyz header: count, comment
+  const atoms = [];
+  for (const l of lines) {
+    const t = l.split(/[\s,]+/); if (t.length < 4) throw new Error(`Cannot read this line as "element x y z": ${l}`);
+    let sym = /^\d+$/.test(t[0]) ? Object.keys(Z_OF).find(k => Z_OF[k] === +t[0]) : normSym(t[0].replace(/[^A-Za-z]/g, ''));
+    const x = +t[1], y = +t[2], z = +t[3]; if (!sym || !(sym in Z_OF)) throw new Error(`Unsupported or unknown element "${t[0]}". Supported: H to Ar.`);
+    if (![x, y, z].every(Number.isFinite)) throw new Error(`Cannot read the coordinates on this line: ${l}`);
+    atoms.push({ sym, x, y, z });
+  }
+  return atoms;
+}
+function parseMol(text) {   // MDL V2000 .mol / first record of an .sdf
+  const L = text.split(/\r?\n/); const c = L[3] || ''; const n = parseInt(c.substr(0, 3));
+  if (!(n > 0) || /V3000/.test(c)) throw new Error('Only V2000 .mol/.sdf files are supported; try .xyz.');
+  const atoms = []; for (let i = 0; i < n; i++) { const l = L[4 + i], t = l.trim().split(/\s+/); const sym = normSym(t[3]); if (!(sym in Z_OF)) throw new Error(`Unsupported element ${t[3]}. Supported: H to Ar.`); atoms.push({ sym, x: +t[0], y: +t[1], z: +t[2] }); }
+  const flat = atoms.every(a => Math.abs(a.z) < 1e-6) && atoms.length > 3;
+  if (flat) throw new Error('This file has only 2D coordinates (all z are 0), so it is not a real 3D shape. Use a 3D structure.');
+  return atoms;
+}
+function parsePDB(text) {
+  const atoms = []; for (const l of text.split(/\r?\n/)) { if (!/^(ATOM|HETATM)/.test(l)) continue; if (/^ENDMDL/.test(l)) break; let sym = l.substr(76, 2).trim(); if (!sym) sym = l.substr(12, 4).replace(/[^A-Za-z]/g, '').slice(0, 1); sym = normSym(sym); if (!(sym in Z_OF)) throw new Error(`Unsupported element ${sym}. Supported: H to Ar.`); atoms.push({ sym, x: +l.substr(30, 8), y: +l.substr(38, 8), z: +l.substr(46, 8) }); }
+  if (!atoms.length) throw new Error('No ATOM records found.'); return atoms;
+}
+function readByName(name, text) { const n = name.toLowerCase(); return /\.(mol|sdf)$/.test(n) ? parseMol(text) : /\.pdb$/.test(n) ? parsePDB(text) : parseXYZ(text); }
+
+function setMolecule(atoms, label, charge) {
+  if (!atoms.length) throw new Error('No atoms found.');
+  for (let i = 0; i < atoms.length; i++) for (let j = 0; j < i; j++) if (Math.hypot(atoms[i].x - atoms[j].x, atoms[i].y - atoms[j].y, atoms[i].z - atoms[j].z) < 0.4) throw new Error(`Atoms ${j + 1} and ${i + 1} are on top of each other (closer than 0.4 Å). Check the coordinates.`);
+  if (charge != null) $('charge').value = charge;
+  mol = { atoms, label };
+  $('xyz').value = atoms.map(a => `${a.sym.padEnd(2)} ${a.x.toFixed(5).padStart(10)} ${a.y.toFixed(5).padStart(10)} ${a.z.toFixed(5).padStart(10)}`).join('\n');
+  $('molmsg').textContent = ''; result = null; $('results').hidden = true; $('runerr').hidden = true;
+  drawMol(); refreshInfo();
+}
+function refreshInfo() {
+  if (!mol) return; const q = +$('charge').value || 0, ne = mol.atoms.reduce((t, a) => t + Z_OF[a.sym], 0) - q, basis = $('basis').value, nb = nbfFor(mol.atoms, basis);
+  const formula = (() => { const c = {}; mol.atoms.forEach(a => c[a.sym] = (c[a.sym] || 0) + 1); const ord = Object.keys(c).sort((a, b) => a === 'C' ? -1 : b === 'C' ? 1 : a === 'H' ? (b === 'C' ? 1 : -1) : b === 'H' ? 1 : a.localeCompare(b)); return ord.map(k => k + (c[k] > 1 ? c[k] : '')).join(''); })();
+  $('molinfo').textContent = `${mol.label ? mol.label + ': ' : ''}${formula}, ${mol.atoms.length} atoms, ${ne} electrons`;
+  let msg = '', ok = true;
+  if (ne % 2) { msg = `${ne} electrons is an odd number. Only closed-shell molecules work; change the charge or the structure.`; ok = false; }
+  else if (nb > MAXBF) { msg = `${nb} basis functions with ${basis}; the limit is ${MAXBF}. Choose a smaller basis set or a smaller molecule.`; ok = false; }
+  else { const sec = 4.6 * Math.pow(nb / 72, 4); const t = sec < 3 ? 'a few seconds' : sec < 90 ? `about ${Math.round(sec / 5) * 5 || 5} seconds` : `about ${Math.round(sec / 60)} minutes`; msg = `${nb} basis functions. Estimated time: ${t} on a typical laptop (a phone can be several times slower).`; if (sec > 120) msg += ' That is long; STO-3G would be much faster.'; }
+  $('runinfo').textContent = msg; $('run').disabled = !ok || !!worker;
+}
+
+// ---------------------------------------------------------------- viewer
+const COL = { H: '#dfe5e4', C: '#4a4f52', N: '#3a63c9', O: '#d6362b', F: '#4cae4f', S: '#d9b320', P: '#e08a1c', Cl: '#3bb34b' }, RAD = { H: 0.25, C: 0.45, N: 0.43, O: 0.42, F: 0.4, S: 0.55, P: 0.55, Cl: 0.55 };
+function drawMol() {
+  const cv = $('viewer'), dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr; const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  if (!mol) return; const A = mol.atoms, n = A.length, c = [0, 1, 2].map(k => A.reduce((t, a) => t + a['xyz'[k]], 0) / n);
+  const ca = Math.cos(rot.a), sa = Math.sin(rot.a), cb = Math.cos(rot.b), sb = Math.sin(rot.b);
+  const P = A.map(a => { const x = a.x - c[0], y = a.y - c[1], z = a.z - c[2]; const x1 = ca * x + sa * z, z1 = -sa * x + ca * z, y1 = cb * y - sb * z1, z2 = sb * y + cb * z1; return { x: x1, y: y1, z: z2, sym: a.sym }; });
+  const ext = Math.max(1.5, ...P.map(p => Math.hypot(p.x, p.y))) + 0.8, s = Math.min(w, h) / 2 / ext * 0.95;
+  const X = p => w / 2 + p.x * s, Y = p => h / 2 - p.y * s;
+  const items = []; for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) { const d = Math.hypot(A[i].x - A[j].x, A[i].y - A[j].y, A[i].z - A[j].z), lim = (A[i].sym === 'H' || A[j].sym === 'H') ? 1.25 : 1.9; if (d < lim) items.push({ z: (P[i].z + P[j].z) / 2, bond: [P[i], P[j]] }); }
+  P.forEach(p => items.push({ z: p.z, atom: p })); items.sort((a, b) => a.z - b.z);
+  for (const it of items) {
+    if (it.bond) { g.strokeStyle = '#9aa7ab'; g.lineWidth = Math.max(2, s * 0.09); g.beginPath(); g.moveTo(X(it.bond[0]), Y(it.bond[0])); g.lineTo(X(it.bond[1]), Y(it.bond[1])); g.stroke(); }
+    else { const p = it.atom, r = (RAD[p.sym] || 0.5) * s * 0.75; g.fillStyle = COL[p.sym] || '#8a63c9'; g.strokeStyle = '#2b3236'; g.lineWidth = 1; g.beginPath(); g.arc(X(p), Y(p), r, 0, 7); g.fill(); g.stroke(); }
+  }
+}
+(() => { const cv = $('viewer'); let d = null;
+  cv.addEventListener('pointerdown', e => { d = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; });
+  cv.addEventListener('pointermove', e => { if (!d) return; rot.a += (e.clientX - d.x) * 0.012; rot.b += (e.clientY - d.y) * 0.012; d = { x: e.clientX, y: e.clientY }; drawMol(); });
+  const up = () => { d = null; cv.style.cursor = 'grab'; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); })();
+window.addEventListener('resize', () => { drawMol(); if (result) drawPlot(); });
+
+// ---------------------------------------------------------------- input wiring
+(() => { const box = $('examples');
+  QCHEM_EXAMPLES.forEach(ex => { const b = document.createElement('button'); b.type = 'button'; b.textContent = ex.name; b.title = ex.note; b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => { box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); setMolecule(ex.atoms.map(a => ({ sym: a[0], x: a[1], y: a[2], z: a[3] })), ex.name, ex.charge); $('molmsg').textContent = ex.note; };
+    box.appendChild(b); }); })();
+function fail(msg) { $('molmsg').textContent = msg; $('molmsg').style.color = '#b3261e'; setTimeout(() => $('molmsg').style.color = '', 4000); }
+$('parse').onclick = () => { try { setMolecule(parseXYZ($('xyz').value), 'Your molecule'); } catch (e) { fail(e.message); } };
+$('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { if (f.size > 2e6) throw new Error('That file is too large.'); setMolecule(readByName(f.name, await f.text()), f.name); } catch (er) { fail(er.message); } e.target.value = ''; };
+$('pcgo').onclick = async () => {
+  const name = $('pcname').value.trim(); if (!name) return; $('molmsg').textContent = 'Looking up…';
+  try {
+    let r = await fetch(`https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/${encodeURIComponent(name)}/SDF?record_type=3d`);
+    if (!r.ok) { const r2 = await fetch(`https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/${encodeURIComponent(name)}/SDF?record_type=2d`); if (!r2.ok) throw new Error(`PubChem has no compound called "${name}".`); throw new Error('PubChem only has a flat 2D drawing of that compound, not a 3D shape. Paste a 3D structure instead.'); }
+    const at = parseMol(await r.text()); setMolecule(at, name); $('molmsg').textContent = 'Loaded from PubChem. Its 3D shape is a computed model; check the charge is right.';
+  } catch (er) { fail(er.message === 'Failed to fetch' ? 'Could not reach PubChem from this page (offline, or blocked). Paste or upload a structure instead.' : er.message); }
+};
+$('pcname').addEventListener('keydown', e => { if (e.key === 'Enter') $('pcgo').click(); });
+['charge', 'basis'].forEach(id => $(id).addEventListener('change', refreshInfo));
+
+// ---------------------------------------------------------------- run
+$('run').onclick = () => {
+  if (!mol) return; $('runerr').hidden = true; $('log').textContent = '';
+  let w; try { w = new Worker('qchem-engine.js'); } catch (e) { return showErr('This browser could not start the calculation worker: ' + e.message); }
+  worker = w; $('run').disabled = true; $('cancel').hidden = false; $('prog').hidden = false; $('prog').value = 0; $('results').hidden = true;
+  const stages = { Integrals: [0, 0.45], SCF: [0.45, 0.6], 'Excited states': [0.6, 0.98], Done: [1, 1] };
+  w.onmessage = ev => { const m = ev.data;
+    if (m.type === 'progress') { const [a, b] = stages[m.stage] || [0, 1]; $('prog').value = a + (b - a) * m.frac; $('stage').textContent = `${m.stage}: ${m.msg}`; }
+    else if (m.type === 'log') $('log').textContent += m.msg + '\n';
+    else if (m.type === 'result') { stop(); result = m.result; $('stage').textContent = `Finished in ${result.seconds.toFixed(1)} s.`; showResult(); }
+    else if (m.type === 'error') { stop(); showErr(m.message); } };
+  w.onerror = ev => { stop(); showErr('The calculation stopped unexpectedly' + (ev.message ? ': ' + ev.message : '. It may have run out of memory; try a smaller basis set.')); };
+  w.postMessage({ type: 'run', atoms: mol.atoms, charge: +$('charge').value || 0, basis: $('basis').value, nroots: Math.max(1, Math.min(40, +$('nroots').value || 10)), maxBasis: MAXBF });
+};
+function stop() { if (worker) worker.terminate(); worker = null; $('cancel').hidden = true; $('prog').hidden = true; refreshInfo(); }
+$('cancel').onclick = () => { stop(); $('stage').textContent = 'Cancelled.'; };
+function showErr(m) { const e = $('runerr'); e.textContent = m; e.hidden = false; }
+
+// ---------------------------------------------------------------- results
+function orbName(i, nocc) { const d = i - (nocc - 1); return d === 0 ? 'HOMO' : d === 1 ? 'LUMO' : d < 0 ? `HOMO${d}` : `LUMO+${d - 1}`; }
+function shifted() { const sh = +$('shift').value; return result.states.map(s => { const e = Math.max(0.05, s.eV + sh); return { ...s, E: e, lam: 1239.841984 / e }; }); }
+function showResult() {
+  $('results').hidden = false; const r = result;
+  $('summary').textContent = `${mol.label || 'Molecule'} · ${r.basis} · ${r.nbf} basis functions · HF energy ${r.energy.toFixed(6)} Eh (${r.iterations} iterations) · computed in ${r.seconds.toFixed(1)} s`;
+  fillTable(); drawPlot(); $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function fillTable() {
+  const tb = $('states').tBodies[0]; tb.textContent = ''; const st = shifted();
+  st.forEach(s => { const tr = tb.insertRow(); [s.n, s.E.toFixed(3), s.lam.toFixed(1), s.f < 1e-4 ? (s.f < 1e-8 ? '0' : s.f.toExponential(1)) : s.f.toFixed(4), s.trans.slice(0, 3).map(t => `${orbName(t.from, result.nocc)}→${orbName(t.to, result.nocc)} (${Math.round(t.w * 100)}%)`).join(', ')].forEach(v => { tr.insertCell().textContent = v; }); });
+}
+function spectrum(axisVals) {   // epsilon (M^-1 cm^-1) at each wavelength in nm
+  const st = shifted(), fw = +$('fwhm').value, lor = $('shape').value === 'l';
+  return axisVals.map(nm => { const nu = 1e7 / nm; let eps = 0; for (const s of st) { if (s.f <= 0) continue; const nu0 = 1e7 / s.lam, fwcm = fw * 8065.544, d = nu - nu0;
+    const area = lor ? Math.PI / 2 : 1.0645, peak = s.f / (4.319e-9 * area * fwcm);   // f = 4.319e-9 * integral of epsilon d(nu)
+    eps += lor ? peak / (1 + (2 * d / fwcm) ** 2) : peak * Math.exp(-4 * Math.LN2 * (d / fwcm) ** 2); } return eps; });
+}
+function drawPlot() {
+  const cv = $('plot'), dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr; const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); const st = shifted(), useEV = $('axis').value === 'eV';
+  const L = 62, R = 14, T = 14, B = 44, pw = w - L - R, ph = h - T - B;
+  const bright = st.filter(s => s.f > 1e-3); const lamMin = Math.min(150, ...st.map(s => s.lam)), lamMax = Math.max(400, ...(bright.length ? bright : st).map(s => s.lam)) + 60;
+  const lo = Math.max(120, Math.floor(Math.min(lamMin, 200) / 10) * 10 - 20), hi = Math.min(1200, Math.ceil(lamMax / 50) * 50);
+  const N = 500, nm = []; for (let i = 0; i < N; i++) nm.push(lo + (hi - lo) * i / (N - 1)); const eps = spectrum(nm), emax = Math.max(1, ...eps) * 1.08;
+  const xv = v => useEV ? 1239.841984 / v : v, a0 = xv(useEV ? hi : lo), a1 = xv(useEV ? lo : hi), X = v => L + (xv(v) - a0) / (a1 - a0) * pw, Y = e => T + ph - e / emax * ph;
+  g.strokeStyle = '#dfe5e4'; g.fillStyle = '#5f6b70'; g.font = '12px system-ui, sans-serif'; g.lineWidth = 1;
+  const niceStep = (span, k) => { const raw = span / k, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; };
+  const sy = niceStep(emax, 5); g.textAlign = 'right'; for (let v = 0; v <= emax; v += sy) { const y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke(); g.fillText(v >= 1e4 ? (v / 1e3).toFixed(0) + 'k' : v.toFixed(0), L - 6, y + 4); }
+  const sx = niceStep(a1 - a0, 7); g.textAlign = 'center'; for (let v = Math.ceil(a0 / sx) * sx; v <= a1; v += sx) { const x = L + (v - a0) / (a1 - a0) * pw; g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); g.fillText(useEV ? v.toFixed(v % 1 ? 1 : 0) : Math.round(v), x, T + ph + 16); }
+  g.fillStyle = '#1d2327'; g.font = '13px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(useEV ? 'Energy (eV)' : 'Wavelength (nm)', L + pw / 2, h - 8);
+  g.save(); g.translate(14, T + ph / 2); g.rotate(-Math.PI / 2); g.fillText('ε (M⁻¹ cm⁻¹)', 0, 0); g.restore();
+  // sticks: oscillator strength, scaled to the plot height (each stick = relative f)
+  const fmax = Math.max(1e-9, ...st.map(s => s.f)); g.strokeStyle = 'rgba(34,129,116,.45)'; g.lineWidth = 2;
+  for (const s of st) { if (s.lam < lo || s.lam > hi || s.f < 1e-6) continue; const x = X(s.lam); g.beginPath(); g.moveTo(x, T + ph); g.lineTo(x, T + ph - s.f / fmax * ph * 0.35); g.stroke(); }
+  g.strokeStyle = '#1a6a60'; g.lineWidth = 2.2; g.beginPath(); eps.forEach((e, i) => { const x = X(nm[i]), y = Y(e); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+  g.strokeStyle = '#9aa7ab'; g.lineWidth = 1; g.strokeRect(L, T, pw, ph);
+  const sh = +$('shift').value; $('fwhmO').textContent = (+$('fwhm').value).toFixed(2) + ' eV'; $('shiftO').textContent = (sh > 0 ? '+' : '') + sh.toFixed(2) + ' eV';
+  cv.setAttribute('aria-label', `Absorption spectrum. Strongest computed absorption at ${[...st].sort((a, b) => b.f - a.f)[0].lam.toFixed(0)} nanometres.`);
+}
+['fwhm', 'shift', 'shape', 'axis'].forEach(id => $(id).addEventListener('input', () => { if (!result) return; fillTable(); drawPlot(); }));
+$('corr').onclick = () => { $('shift').value = -0.9; if (result) { fillTable(); drawPlot(); } };
+function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+const base = () => (mol.label || 'molecule').replace(/[^\w.-]+/g, '_');
+$('dlCsv').onclick = () => { const nm = []; for (let x = 120; x <= 1000; x += 1) nm.push(x); const e = spectrum(nm); download(`${base()}-spectrum.csv`, 'wavelength_nm,epsilon_M-1cm-1\n' + nm.map((x, i) => `${x},${e[i].toFixed(3)}`).join('\n') + '\n', 'text/csv'); };
+$('dlStates').onclick = () => download(`${base()}-states.csv`, 'state,energy_eV,wavelength_nm,oscillator_strength,computed_energy_eV,shift_eV\n' + shifted().map(s => `${s.n},${s.E.toFixed(4)},${s.lam.toFixed(2)},${s.f.toExponential(4)},${s.eV.toFixed(4)},${$('shift').value}`).join('\n') + '\n', 'text/csv');
+$('dlPng').onclick = () => $('plot').toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${base()}-spectrum.png`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
+
+if (location.protocol === 'file:') { $('fileWarn').hidden = false; }
+drawMol();
+window.__qc = { get result() { return result; }, get mol() { return mol; } };
+</script>
+</body>
+</html>
