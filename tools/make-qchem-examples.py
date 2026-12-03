@@ -12,7 +12,10 @@ EX = [('Water', 'O', 'The smallest test: first absorption is in the vacuum UV.')
       ('1,3-Butadiene', 'C=CC=C', 'Conjugation lowers the π→π* energy (about 5.9 eV).'),
       ('Benzene', 'c1ccccc1', 'Strong degenerate E1u band (about 6.9 eV).'),
       ('Pyridine', 'c1ccncc1', 'Aromatic ring with a nitrogen lone pair.'),
-      ('Naphthalene', 'c1ccc2ccccc2c1', 'Two rings: bands near 4.5 and 5.9 eV. Takes the longest.')]
+      ('Naphthalene', 'c1ccc2ccccc2c1', 'Two rings: bands near 4.5 and 5.9 eV. Takes the longest.'),
+      ('p-Benzoquinone', 'O=C1C=CC(=O)C=C1', 'Yellow in reality (weak n→π* band near 440 nm). This method puts that band too far into the UV, so it predicts colourless: a known limit.'),
+      ('p-Nitroaniline', 'Nc1ccc(cc1)[N+](=O)[O-]', 'Yellow in reality (charge-transfer band near 380 nm). The method predicts colourless: a known limit.'),
+      ('Azulene', 'C1=CC=C2C=CC=C2C=C1', 'Blue in reality (weak band near 700 nm). CIS is known to fail badly for azulene, so it predicts colourless.')]
 out = []
 for name, smi, note in EX:
     m = Chem.AddHs(Chem.MolFromSmiles(smi)); AllChem.EmbedMolecule(m, randomSeed=7); AllChem.MMFFOptimizeMolecule(m, maxIters=2000)

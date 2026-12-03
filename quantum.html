@@ -53,6 +53,12 @@
   .cols input[type=range] { width: 100%; accent-color: var(--brand); }
   .tiny { font-size: 12.5px; color: var(--muted); }
   details summary { cursor: pointer; font-weight: 600; }
+  details.ed { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 10px 0; background: #fbfdfc; }
+  .ed .btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  select[multiple] { height: auto; width: 100%; padding: 4px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .appear { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 6px 0 10px; }
+  #swatch { width: 150px; height: 74px; border-radius: 12px; border: 1px solid var(--line); background: #fff; flex: none; }
+  #colName { font-size: 18px; }
   pre#log { max-height: 180px; overflow: auto; background: #f1f4f3; border-radius: 8px; padding: 8px; font-size: 12px; }
 </style>
 </head>
@@ -90,6 +96,29 @@
         <div id="molinfo">No molecule yet.</div>
       </div>
     </div>
+    <details class="ed" id="editor" open>
+      <summary>Edit the molecule (change atoms, add or delete atoms, set bonds)</summary>
+      <p class="tiny">Click an atom in the picture to select it, and click a second atom to select a pair (or pick them in the list). Then use the buttons. New atoms get hydrogens automatically; adding an atom to a full atom replaces one of its hydrogens. Changing H to O on a CH₃ makes an OH group; changing a ring C to N removes its H.</p>
+      <div class="grid">
+        <div><label for="atomList">Atoms (hold Ctrl or Shift to pick two)</label><select id="atomList" multiple size="7" aria-describedby="edSel"></select><div id="edSel" class="tiny" role="status"></div></div>
+        <div>
+          <div class="rowf"><div><label for="edEl">Element</label><select id="edEl"></select></div></div>
+          <div class="btns">
+            <button type="button" class="small" id="edChange">Change selected atom to this element</button>
+            <button type="button" class="small" id="edAdd">Add this element, bonded to selected</button>
+            <button type="button" class="small" id="edDel">Delete selected</button>
+            <button type="button" class="small" id="edBond">Bond between two selected: single → double → triple</button>
+            <button type="button" class="small" id="edUnbond">Remove bond between two</button>
+            <button type="button" class="small" id="edFix">Fix hydrogens</button>
+            <button type="button" class="small" id="edRelax">Clean up geometry</button>
+            <button type="button" class="small" id="edUndo">Undo</button>
+            <button type="button" class="small" id="edNew">Start an empty molecule</button>
+          </div>
+        </div>
+      </div>
+      <div id="edMsg" class="tiny" role="status"></div>
+      <p class="tiny">After an edit the shape is tidied with a simple force field, good to roughly 0.03 Å in bond lengths and a few degrees in angles. That is fine for a first look; for careful work, optimise the geometry in a proper program first (the spectrum is sensitive to geometry: a small difference in bond lengths moved one state of pyridine by 0.3 eV in my test). Editing clears the results, so press Run again.</p>
+    </details>
     <p class="tiny">The shape you give is the shape used. Please give a sensible 3D geometry that includes the hydrogen atoms (a structure from PubChem or a modelling program is fine). Only closed-shell molecules (an even number of electrons) made of H to Ar are supported.</p>
   </section>
 
@@ -126,6 +155,11 @@
       <button type="button" class="small" id="dlPng">Download plot (PNG)</button>
     </div>
     <p class="tiny" id="shiftNote">The energy shift is a manual correction you choose; it is not part of the calculation. With the shift at 0 the plot is exactly what the program computed.</p>
+    <h3 style="font-size:15px;margin:14px 0 6px">Appearance (colour of the compound)</h3>
+    <div class="appear"><div id="swatch" role="img" aria-label="Predicted colour"></div><div><b id="colName"></b><div id="colText" class="tiny"></div></div></div>
+    <div class="cols"><div class="sl"><label for="conc">Concentration: <output id="concO"></output></label><input type="range" id="conc" min="-6" max="0" step="0.1" value="-2"></div>
+      <div class="sl"><label><input type="checkbox" id="concAuto" checked> Choose it automatically</label><span class="tiny">so the strongest visible absorbance is 1</span></div></div>
+    <p class="tiny" id="colNote"></p>
     <h3 style="font-size:15px;margin:14px 0 6px">Excited states</h3>
     <div class="tablewrap"><table id="states"><thead><tr><th>#</th><th>Energy (eV)</th><th>Wavelength (nm)</th><th>Strength f</th><th>Main orbital jumps (share)</th></tr></thead><tbody></tbody></table></div>
     <p class="tiny">f is the oscillator strength: about 1 is a very strong absorption, below 0.001 is effectively dark (this includes states a flat or symmetric molecule forbids). Orbitals are numbered from the lowest; HOMO is the highest occupied one.</p>
@@ -140,6 +174,8 @@
 </main>
 
 <script src="qchem-examples.js"></script>
+<script src="qchem-edit.js"></script>
+<script src="qchem-colour.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -180,17 +216,54 @@ function parsePDB(text) {
 }
 function readByName(name, text) { const n = name.toLowerCase(); return /\.(mol|sdf)$/.test(n) ? parseMol(text) : /\.pdb$/.test(n) ? parsePDB(text) : parseXYZ(text); }
 
+function writeXYZ() { $('xyz').value = mol.atoms.map(a => `${a.sym.padEnd(2)} ${a.x.toFixed(5).padStart(10)} ${a.y.toFixed(5).padStart(10)} ${a.z.toFixed(5).padStart(10)}`).join('\n'); }
 function setMolecule(atoms, label, charge) {
   if (!atoms.length) throw new Error('No atoms found.');
   for (let i = 0; i < atoms.length; i++) for (let j = 0; j < i; j++) if (Math.hypot(atoms[i].x - atoms[j].x, atoms[i].y - atoms[j].y, atoms[i].z - atoms[j].z) < 0.4) throw new Error(`Atoms ${j + 1} and ${i + 1} are on top of each other (closer than 0.4 Å). Check the coordinates.`);
   if (charge != null) $('charge').value = charge;
-  mol = { atoms, label };
-  $('xyz').value = atoms.map(a => `${a.sym.padEnd(2)} ${a.x.toFixed(5).padStart(10)} ${a.y.toFixed(5).padStart(10)} ${a.z.toFixed(5).padStart(10)}`).join('\n');
-  $('molmsg').textContent = ''; result = null; $('results').hidden = true; $('runerr').hidden = true;
-  drawMol(); refreshInfo();
+  mol = { ...QEdit.perceive(atoms), label }; SEL = []; UNDO = [];
+  writeXYZ(); $('molmsg').textContent = ''; $('edMsg').textContent = ''; result = null; $('results').hidden = true; $('runerr').hidden = true;
+  drawMol(); refreshInfo(); syncEditor();
 }
+// ---- editing
+let SEL = [], UNDO = [], HIT = [];
+const M = () => ({ atoms: mol.atoms, bonds: mol.bonds });
+function applyModel(model, label, msg, sel, undoable = true) {
+  if (undoable && mol) { UNDO.push({ model: M(), label: mol.label, sel: SEL.slice() }); if (UNDO.length > 60) UNDO.shift(); }
+  mol = { atoms: model.atoms, bonds: model.bonds, label }; SEL = sel || [];
+  if (mol.atoms.length) writeXYZ(); else $('xyz').value = '';
+  result = null; $('results').hidden = true; $('runerr').hidden = true; $('molmsg').textContent = '';
+  drawMol(); refreshInfo(); syncEditor(); if (msg != null) $('edMsg').textContent = msg;
+}
+function editOp(fn) {
+  if (!mol) mol = { atoms: [], bonds: [], label: 'New molecule' };
+  try { const r = fn(), lab = mol.label || 'Your molecule'; applyModel(r.model, /\(edited\)$/.test(lab) || lab === 'New molecule' ? lab : lab + ' (edited)', r.msg, r.sel); }
+  catch (e) { $('edMsg').textContent = e.message; }
+}
+function syncEditor() {
+  const L = $('atomList'), n = mol ? mol.atoms.length : 0; L.textContent = '';
+  for (let i = 0; i < n; i++) { const o = new Option(`${String(i + 1).padStart(2)}  ${mol.atoms[i].sym}`, i); o.selected = SEL.includes(i); L.add(o); }
+  $('edSel').textContent = SEL.length ? 'Selected: ' + SEL.map(i => mol.atoms[i].sym + (i + 1)).join(' and ') : n ? 'Nothing selected. Click an atom.' : 'The molecule is empty. Pick an element and press "Add".';
+  const bonded = SEL.length === 2 && mol.bonds.some(b => (b.a === SEL[0] && b.b === SEL[1]) || (b.a === SEL[1] && b.b === SEL[0]));
+  $('edChange').disabled = SEL.length !== 1; $('edAdd').disabled = !(SEL.length === 1 || n === 0); $('edDel').disabled = !SEL.length; $('edBond').disabled = SEL.length !== 2; $('edUnbond').disabled = !bonded;
+  $('edFix').disabled = !n; $('edRelax').disabled = n < 2; $('edUndo').disabled = !UNDO.length;
+}
+(() => {
+  Object.keys(Z_OF).forEach(k => $('edEl').add(new Option(k, k))); $('edEl').value = 'C';
+  $('atomList').onchange = () => { SEL = [...$('atomList').selectedOptions].map(o => +o.value).slice(0, 2); drawMol(); syncEditor(); };
+  $('edChange').onclick = () => editOp(() => QEdit.setElement(M(), SEL[0], $('edEl').value));
+  $('edAdd').onclick = () => editOp(() => QEdit.addAtom(M(), SEL.length ? SEL[0] : null, $('edEl').value));
+  $('edDel').onclick = () => editOp(() => QEdit.deleteAtoms(M(), SEL));
+  $('edBond').onclick = () => editOp(() => QEdit.cycleBond(M(), SEL[0], SEL[1]));
+  $('edUnbond').onclick = () => editOp(() => QEdit.setBond(M(), SEL[0], SEL[1], 0));
+  $('edFix').onclick = () => editOp(() => QEdit.fixHydrogens(M(), SEL.length ? SEL : null));
+  $('edRelax').onclick = () => editOp(() => QEdit.relaxAll(M()));
+  $('edUndo').onclick = () => { const u = UNDO.pop(); if (u) applyModel(u.model, u.label, 'Undone.', u.sel, false); };
+  $('edNew').onclick = () => { if (mol && mol.atoms.length) { UNDO.push({ model: M(), label: mol.label, sel: SEL.slice() }); } mol = { atoms: [], bonds: [], label: 'New molecule' }; SEL = []; $('xyz').value = ''; result = null; $('results').hidden = true; drawMol(); refreshInfo(); syncEditor(); $('edMsg').textContent = 'Empty molecule. Choose an element and press "Add".'; };
+})();
 function refreshInfo() {
-  if (!mol) return; const q = +$('charge').value || 0, ne = mol.atoms.reduce((t, a) => t + Z_OF[a.sym], 0) - q, basis = $('basis').value, nb = nbfFor(mol.atoms, basis);
+  if (!mol) return; if (!mol.atoms.length) { $('molinfo').textContent = 'Empty molecule.'; $('runinfo').textContent = 'Add some atoms first.'; $('run').disabled = true; return; }
+  const q = +$('charge').value || 0, ne = mol.atoms.reduce((t, a) => t + Z_OF[a.sym], 0) - q, basis = $('basis').value, nb = nbfFor(mol.atoms, basis);
   const formula = (() => { const c = {}; mol.atoms.forEach(a => c[a.sym] = (c[a.sym] || 0) + 1); const ord = Object.keys(c).sort((a, b) => a === 'C' ? -1 : b === 'C' ? 1 : a === 'H' ? (b === 'C' ? 1 : -1) : b === 'H' ? 1 : a.localeCompare(b)); return ord.map(k => k + (c[k] > 1 ? c[k] : '')).join(''); })();
   $('molinfo').textContent = `${mol.label ? mol.label + ': ' : ''}${formula}, ${mol.atoms.length} atoms, ${ne} electrons`;
   let msg = '', ok = true;
@@ -203,23 +276,39 @@ function refreshInfo() {
 // ---------------------------------------------------------------- viewer
 const COL = { H: '#dfe5e4', C: '#4a4f52', N: '#3a63c9', O: '#d6362b', F: '#4cae4f', S: '#d9b320', P: '#e08a1c', Cl: '#3bb34b' }, RAD = { H: 0.25, C: 0.45, N: 0.43, O: 0.42, F: 0.4, S: 0.55, P: 0.55, Cl: 0.55 };
 function drawMol() {
-  const cv = $('viewer'), dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr; const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-  if (!mol) return; const A = mol.atoms, n = A.length, c = [0, 1, 2].map(k => A.reduce((t, a) => t + a['xyz'[k]], 0) / n);
+  const cv = $('viewer'), dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr; const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); HIT = [];
+  if (!mol || !mol.atoms.length) { g.fillStyle = '#5f6b70'; g.font = '14px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(mol ? 'Empty. Add atoms with the editor below.' : 'Choose an example above', w / 2, h / 2); return; }
+  const A = mol.atoms, n = A.length, c = [0, 1, 2].map(k => A.reduce((t, a) => t + a['xyz'[k]], 0) / n);
   const ca = Math.cos(rot.a), sa = Math.sin(rot.a), cb = Math.cos(rot.b), sb = Math.sin(rot.b);
-  const P = A.map(a => { const x = a.x - c[0], y = a.y - c[1], z = a.z - c[2]; const x1 = ca * x + sa * z, z1 = -sa * x + ca * z, y1 = cb * y - sb * z1, z2 = sb * y + cb * z1; return { x: x1, y: y1, z: z2, sym: a.sym }; });
+  const P = A.map((a, i) => { const x = a.x - c[0], y = a.y - c[1], z = a.z - c[2]; const x1 = ca * x + sa * z, z1 = -sa * x + ca * z, y1 = cb * y - sb * z1, z2 = sb * y + cb * z1; return { x: x1, y: y1, z: z2, sym: a.sym, i }; });
   const ext = Math.max(1.5, ...P.map(p => Math.hypot(p.x, p.y))) + 0.8, s = Math.min(w, h) / 2 / ext * 0.95;
   const X = p => w / 2 + p.x * s, Y = p => h / 2 - p.y * s;
-  const items = []; for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) { const d = Math.hypot(A[i].x - A[j].x, A[i].y - A[j].y, A[i].z - A[j].z), lim = (A[i].sym === 'H' || A[j].sym === 'H') ? 1.25 : 1.9; if (d < lim) items.push({ z: (P[i].z + P[j].z) / 2, bond: [P[i], P[j]] }); }
-  P.forEach(p => items.push({ z: p.z, atom: p })); items.sort((a, b) => a.z - b.z);
+  const items = mol.bonds.map(b => ({ z: (P[b.a].z + P[b.b].z) / 2, bond: [P[b.a], P[b.b]], o: b.o })); P.forEach(p => items.push({ z: p.z, atom: p })); items.sort((a, b) => a.z - b.z);
   for (const it of items) {
-    if (it.bond) { g.strokeStyle = '#9aa7ab'; g.lineWidth = Math.max(2, s * 0.09); g.beginPath(); g.moveTo(X(it.bond[0]), Y(it.bond[0])); g.lineTo(X(it.bond[1]), Y(it.bond[1])); g.stroke(); }
-    else { const p = it.atom, r = (RAD[p.sym] || 0.5) * s * 0.75; g.fillStyle = COL[p.sym] || '#8a63c9'; g.strokeStyle = '#2b3236'; g.lineWidth = 1; g.beginPath(); g.arc(X(p), Y(p), r, 0, 7); g.fill(); g.stroke(); }
+    if (it.bond) {
+      const [p, q] = it.bond, x1 = X(p), y1 = Y(p), x2 = X(q), y2 = Y(q), L = Math.hypot(x2 - x1, y2 - y1) || 1, nx = -(y2 - y1) / L, ny = (x2 - x1) / L, off = Math.max(2.5, s * 0.1);
+      const line = (o, dash) => { g.setLineDash(dash ? [4, 4] : []); g.beginPath(); g.moveTo(x1 + nx * o, y1 + ny * o); g.lineTo(x2 + nx * o, y2 + ny * o); g.stroke(); };
+      g.strokeStyle = '#8c9a9f'; g.lineWidth = Math.max(1.6, s * 0.055);
+      if (it.o === 2) { line(-off / 2); line(off / 2); } else if (it.o === 3) { line(-off); line(0); line(off); } else if (it.o === 1.5) { line(-off / 2); line(off / 2, true); } else line(0);
+      g.setLineDash([]);
+    } else {
+      const p = it.atom, r = (RAD[p.sym] || 0.5) * s * 0.75, sel = SEL.includes(p.i);
+      g.fillStyle = COL[p.sym] || '#8a63c9'; g.strokeStyle = '#2b3236'; g.lineWidth = 1; g.beginPath(); g.arc(X(p), Y(p), r, 0, 7); g.fill(); g.stroke();
+      if (sel) { g.strokeStyle = '#e6a100'; g.lineWidth = 3.5; g.beginPath(); g.arc(X(p), Y(p), r + 4, 0, 7); g.stroke(); g.fillStyle = '#1d2327'; g.font = '700 12px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(p.sym + (p.i + 1), X(p), Y(p) - r - 8); }
+      HIT.push({ i: p.i, x: X(p), y: Y(p), r: Math.max(r, 11), z: p.z });
+    }
   }
 }
 (() => { const cv = $('viewer'); let d = null;
-  cv.addEventListener('pointerdown', e => { d = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; });
-  cv.addEventListener('pointermove', e => { if (!d) return; rot.a += (e.clientX - d.x) * 0.012; rot.b += (e.clientY - d.y) * 0.012; d = { x: e.clientX, y: e.clientY }; drawMol(); });
-  const up = () => { d = null; cv.style.cursor = 'grab'; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); })();
+  cv.addEventListener('pointerdown', e => { d = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; });
+  cv.addEventListener('pointermove', e => { if (!d) return; rot.a += (e.clientX - d.x) * 0.012; rot.b += (e.clientY - d.y) * 0.012; d.x = e.clientX; d.y = e.clientY; drawMol(); });
+  const up = e => { const moved = d && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 5; d = null; cv.style.cursor = 'grab';
+    if (e.type === 'pointerup' && !moved && mol) {   // a click, not a drag: pick the atom under the pointer
+      const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; let best = null;
+      for (const h of HIT) if (Math.hypot(h.x - px, h.y - py) <= h.r + 6 && (!best || h.z > best.z)) best = h;
+      if (!best) SEL = []; else if (SEL.includes(best.i)) SEL = SEL.filter(i => i !== best.i); else SEL = SEL.length >= 2 ? [best.i] : SEL.concat(best.i);
+      drawMol(); syncEditor(); } };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); })();
 window.addEventListener('resize', () => { drawMol(); if (result) drawPlot(); });
 
 // ---------------------------------------------------------------- input wiring
@@ -297,8 +386,23 @@ function drawPlot() {
   g.strokeStyle = '#1a6a60'; g.lineWidth = 2.2; g.beginPath(); eps.forEach((e, i) => { const x = X(nm[i]), y = Y(e); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
   g.strokeStyle = '#9aa7ab'; g.lineWidth = 1; g.strokeRect(L, T, pw, ph);
   const sh = +$('shift').value; $('fwhmO').textContent = (+$('fwhm').value).toFixed(2) + ' eV'; $('shiftO').textContent = (sh > 0 ? '+' : '') + sh.toFixed(2) + ' eV';
+  updateColour();
   cv.setAttribute('aria-label', `Absorption spectrum. Strongest computed absorption at ${[...st].sort((a, b) => b.f - a.f)[0].lam.toFixed(0)} nanometres.`);
 }
+function updateColour() {
+  if (!result) return; const LAM = QColour.LAM, arr = spectrum(LAM), epsAt = l => arr[(l - 380) / 5], auto = $('concAuto').checked;
+  $('conc').disabled = auto; const a = QColour.appearance(epsAt, auto ? null : Math.pow(10, +$('conc').value), 1);
+  if (auto) $('conc').value = Math.max(-6, Math.min(0, Math.log10(a.conc)));
+  $('concO').textContent = (a.conc >= 0.01 ? a.conc.toFixed(2) : a.conc.toExponential(1)) + ' M (1 cm cell)';
+  $('swatch').style.background = a.hex; $('swatch').setAttribute('aria-label', 'Predicted colour: ' + a.name); $('colName').textContent = a.name.charAt(0).toUpperCase() + a.name.slice(1) + '  ' + a.hex;
+  const vis = a.absorbMax * a.conc > 0.02;
+  $('colText').textContent = vis ? `It absorbs ${a.absorbs} light (strongest near ${a.absorbNm} nm), so the transmitted light looks ${a.name}.` : 'No absorption in the visible range (380 to 780 nm) is predicted, so the compound is predicted colourless (white as a solid).';
+  const top = Math.max(...result.states.map(s => s.eV)) + (+$('shift').value), notes = [];
+  if (top < 3.4) notes.push('Only states below about ' + top.toFixed(1) + ' eV were computed; raise "Excited states" to be sure no visible bands are missing.');
+  notes.push('Reliability: this method usually puts bands at too high an energy (too far into the UV), so it tends to predict "colourless", including for compounds that are really coloured. For example, p-benzoquinone, p-nitroaniline and azulene all come out colourless here although they are yellow, yellow and blue. Treat "colourless" as "no visible absorption predicted by this method". The colour also changes with the energy shift above, which is only a manual guess, and the line width is assumed, not computed.');
+  $('colNote').textContent = notes.join(' ');
+}
+['conc', 'concAuto'].forEach(id => $(id).addEventListener('input', updateColour));
 ['fwhm', 'shift', 'shape', 'axis'].forEach(id => $(id).addEventListener('input', () => { if (!result) return; fillTable(); drawPlot(); }));
 $('corr').onclick = () => { $('shift').value = -0.9; if (result) { fillTable(); drawPlot(); } };
 function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
