@@ -159,8 +159,13 @@
     <p class="tiny"><b>Line width.</b> Fixed by default at 0.40 eV (about 3200 cm⁻¹) full width at half maximum, a Gaussian: a typical width of one electronic band of an organic molecule in solution (the usual range is 0.3 to 0.6 eV). It is an assumption, not a result of the calculation; a computed width needs the excited-state geometries and vibrations, which this program does not do. Slide it to see the effect.</p>
     <h3 style="font-size:15px;margin:14px 0 6px">Appearance (colour of the compound)</h3>
     <div class="appear"><div id="swatch" role="img" aria-label="Predicted colour"></div><div><b id="colName"></b><div id="colText" class="tiny"></div></div></div>
-    <div class="cols"><div class="sl"><label for="conc">Concentration: <output id="concO"></output></label><input type="range" id="conc" min="-6" max="0" step="0.1" value="-2"></div>
-      <div class="sl"><label><input type="checkbox" id="concAuto" checked> Choose it automatically</label><span class="tiny">so the strongest visible absorbance is 1</span></div></div>
+    <div class="cols">
+      <div class="sl"><label for="concMode">Concentration</label><select id="concMode"><option value="neat">Neat liquid (from the density)</option><option value="auto">Automatic: strongest visible absorbance 1</option><option value="manual">Manual</option></select></div>
+      <div class="sl" id="densWrap"><label for="density">Density (g/mL)</label><input type="number" id="density" value="1" min="0.1" max="6" step="0.001"></div>
+      <div class="sl" id="concWrap" hidden><label for="conc">Concentration: <output id="concO"></output></label><input type="range" id="conc" min="-6" max="1.3" step="0.1" value="-2"></div>
+      <div class="sl"><label for="path">Layer thickness</label><select id="path"><option value="0.1">1 mm</option><option value="1" selected>1 cm</option><option value="10">10 cm</option></select></div>
+    </div>
+    <div class="tiny" id="concInfo"></div>
     <p class="tiny" id="colNote"></p>
     <h3 style="font-size:15px;margin:14px 0 6px">Excited states</h3>
     <div class="tablewrap"><table id="states"><thead><tr><th>#</th><th>Energy (eV)</th><th>Computed (eV)</th><th>Wavelength (nm)</th><th>Strength f</th><th>Main orbital jumps (share)</th></tr></thead><tbody></tbody></table></div>
@@ -188,6 +193,8 @@ function nbfFor(atoms, basis) {   // basis functions (cartesian d), used only fo
   return atoms.reduce((t, a) => { const z = Z_OF[a.sym], per = z <= 2 ? 1 : z <= 10 ? 2 : 3;
     return t + (basis === 'STO-3G' ? [0, 1, 5, 9][per] : basis === '6-31G*' ? [0, 2, 15, 19][per] : [0, 2, 9, 13][per]); }, 0);
 }
+const MASS = { H: 1.008, He: 4.003, Li: 6.94, Be: 9.012, B: 10.81, C: 12.011, N: 14.007, O: 15.999, F: 18.998, Ne: 20.18, Na: 22.99, Mg: 24.305, Al: 26.982, Si: 28.085, P: 30.974, S: 32.06, Cl: 35.45, Ar: 39.948 };
+const molarMass = atoms => atoms.reduce((t, a) => t + MASS[a.sym], 0);
 let mol = null, result = null, worker = null, rot = { a: 0.5, b: 0.3 };
 
 // ---------------------------------------------------------------- parsing
@@ -220,10 +227,11 @@ function parsePDB(text) {
 function readByName(name, text) { const n = name.toLowerCase(); return /\.(mol|sdf)$/.test(n) ? parseMol(text) : /\.pdb$/.test(n) ? parsePDB(text) : parseXYZ(text); }
 
 function writeXYZ() { $('xyz').value = mol.atoms.map(a => `${a.sym.padEnd(2)} ${a.x.toFixed(5).padStart(10)} ${a.y.toFixed(5).padStart(10)} ${a.z.toFixed(5).padStart(10)}`).join('\n'); }
-function setMolecule(atoms, label, charge) {
+function setMolecule(atoms, label, charge, density) {
   if (!atoms.length) throw new Error('No atoms found.');
   for (let i = 0; i < atoms.length; i++) for (let j = 0; j < i; j++) if (Math.hypot(atoms[i].x - atoms[j].x, atoms[i].y - atoms[j].y, atoms[i].z - atoms[j].z) < 0.4) throw new Error(`Atoms ${j + 1} and ${i + 1} are on top of each other (closer than 0.4 Å). Check the coordinates.`);
   if (charge != null) $('charge').value = charge;
+  $('density').value = density || 1;   // g/mL, only used for the neat-liquid colour; 1.00 unless the example gives one
   mol = { ...QEdit.perceive(atoms), label }; SEL = []; UNDO = [];
   writeXYZ(); $('molmsg').textContent = ''; $('edMsg').textContent = ''; result = null; $('results').hidden = true; $('runerr').hidden = true;
   drawMol(); refreshInfo(); syncEditor();
@@ -317,7 +325,7 @@ window.addEventListener('resize', () => { drawMol(); if (result) drawPlot(); });
 // ---------------------------------------------------------------- input wiring
 (() => { const box = $('examples');
   QCHEM_EXAMPLES.forEach(ex => { const b = document.createElement('button'); b.type = 'button'; b.textContent = ex.name; b.title = ex.note; b.setAttribute('aria-pressed', 'false');
-    b.onclick = () => { box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); setMolecule(ex.atoms.map(a => ({ sym: a[0], x: a[1], y: a[2], z: a[3] })), ex.name, ex.charge); $('molmsg').textContent = ex.note; };
+    b.onclick = () => { box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); setMolecule(ex.atoms.map(a => ({ sym: a[0], x: a[1], y: a[2], z: a[3] })), ex.name, ex.charge, ex.density); $('molmsg').textContent = ex.note; };
     box.appendChild(b); }); })();
 function fail(msg) { $('molmsg').textContent = msg; $('molmsg').style.color = '#b3261e'; setTimeout(() => $('molmsg').style.color = '', 4000); }
 $('parse').onclick = () => { try { setMolecule(parseXYZ($('xyz').value), 'Your molecule'); } catch (e) { fail(e.message); } };
@@ -375,8 +383,8 @@ function fillTable() {
   const tb = $('states').tBodies[0]; tb.textContent = ''; const st = shifted();
   st.forEach(s => { const tr = tb.insertRow(); [s.n, s.E.toFixed(3), s.eV.toFixed(3), s.lam.toFixed(1), s.f < 1e-4 ? (s.f < 1e-8 ? '0' : s.f.toExponential(1)) : s.f.toFixed(4), s.trans.slice(0, 3).map(t => `${orbName(t.from, result.nocc)}→${orbName(t.to, result.nocc)} (${Math.round(t.w * 100)}%)`).join(', ')].forEach(v => { tr.insertCell().textContent = v; }); });
 }
-function spectrum(axisVals) {   // epsilon (M^-1 cm^-1) at each wavelength in nm
-  const st = shifted(), fw = +$('fwhm').value, lor = $('shape').value === 'l';
+function spectrum(axisVals, forceGauss) {   // epsilon (M^-1 cm^-1) at each wavelength in nm
+  const st = shifted(), fw = +$('fwhm').value, lor = !forceGauss && $('shape').value === 'l';
   return axisVals.map(nm => { const nu = 1e7 / nm; let eps = 0; for (const s of st) { if (s.f <= 0) continue; const nu0 = 1e7 / s.lam, fwcm = fw * 8065.544, d = nu - nu0;
     const area = lor ? Math.PI / 2 : 1.0645, peak = s.f / (4.319e-9 * area * fwcm);   // f = 4.319e-9 * integral of epsilon d(nu)
     eps += lor ? peak / (1 + (2 * d / fwcm) ** 2) : peak * Math.exp(-4 * Math.LN2 * (d / fwcm) ** 2); } return eps; });
@@ -405,20 +413,23 @@ function drawPlot() {
   cv.setAttribute('aria-label', `Absorption spectrum. Strongest computed absorption at ${[...st].sort((a, b) => b.f - a.f)[0].lam.toFixed(0)} nanometres.`);
 }
 function updateColour() {
-  if (!result) return; const LAM = QColour.LAM, arr = spectrum(LAM), epsAt = l => arr[(l - 380) / 5], auto = $('concAuto').checked;
-  $('conc').disabled = auto; const a = QColour.appearance(epsAt, auto ? null : Math.pow(10, +$('conc').value), 1);
-  if (auto) $('conc').value = Math.max(-6, Math.min(0, Math.log10(a.conc)));
-  $('concO').textContent = (a.conc >= 0.01 ? a.conc.toFixed(2) : a.conc.toExponential(1)) + ' M (1 cm cell)';
+  if (!result) return; const LAM = QColour.LAM, arr = spectrum(LAM, true), epsAt = l => arr[(l - 380) / 5];   // always Gaussian lines here
+  const cm = $('concMode').value, path = +$('path').value, dens = +$('density').value || 1, MW = molarMass(mol.atoms), neat = 1000 * dens / MW;
+  $('densWrap').hidden = cm !== 'neat'; $('concWrap').hidden = cm !== 'manual';
+  const a = QColour.appearance(epsAt, cm === 'neat' ? neat : cm === 'manual' ? Math.pow(10, +$('conc').value) : null, path), fmt = v => v >= 0.01 ? (v >= 100 ? v.toFixed(0) : v.toFixed(2)) : v.toExponential(1);
+  $('concO').textContent = fmt(a.conc) + ' M';
+  $('concInfo').textContent = (cm === 'neat' ? `Neat liquid: ${dens.toFixed(3)} g/mL ÷ ${MW.toFixed(2)} g/mol = ${fmt(neat)} M. ` : `Concentration ${fmt(a.conc)} M. `) + `Layer ${$('path').selectedOptions[0].text}. ` + (cm === 'neat' ? 'This treats the compound as a pure liquid; many of the examples are really gases or solids, and the density is an approximate value you can change.' : '');
   $('swatch').style.background = a.hex; $('swatch').setAttribute('aria-label', 'Predicted colour: ' + a.name); $('colName').textContent = a.name.charAt(0).toUpperCase() + a.name.slice(1) + '  ' + a.hex;
-  const vis = a.absorbMax * a.conc > 0.02;
+  const vis = a.absorbMax * a.conc * path > 0.02;
   $('colText').textContent = vis ? `It absorbs ${a.absorbs} light (strongest near ${a.absorbNm} nm), so the transmitted light looks ${a.name}.` : 'No absorption in the visible range (380 to 780 nm) is predicted, so the compound is predicted colourless (white as a solid).';
   const top = Math.max(...shifted().map(s => s.E)), notes = [], mode = $('corrMode').value, c = corrFor();
   if (top < 3.4) notes.push('Only states below about ' + top.toFixed(1) + ' eV were computed; raise "Excited states" to be sure no visible bands are missing.');
   if (mode === 'cal' && c) notes.push(`Reliability: the colour uses the calibrated energies, which are still uncertain by about ±${r2(c.loo)} eV. In the visible range that is about ±${Math.round(500 * 500 * c.loo / 1239.84 / 10) * 10} nm at 500 nm, roughly a whole colour band, so treat the predicted colour as a rough guide (and "colourless" as "probably absorbs mainly in the UV"). The line width is assumed, not computed.`);
   else notes.push('Reliability: with raw energies this method puts bands too far into the UV, so it tends to predict "colourless", even for compounds that really are coloured. Switch the energy correction to "Calibrated" for a more realistic estimate.');
+  if (cm === 'neat') notes.push('For a pure liquid the colour is set by the faintest visible absorption, including the far tails of the bands. The Gaussian line shape has almost no tail, so a liquid shown as colourless here can still look pale yellow in reality (real tails come from vibrations and weak forbidden bands that this program does not compute).');
   $('colNote').textContent = notes.join(' ');
 }
-['conc', 'concAuto'].forEach(id => $(id).addEventListener('input', updateColour));
+['conc', 'concMode', 'density', 'path'].forEach(id => $(id).addEventListener('input', updateColour));
 ['fwhm', 'shift', 'shape', 'axis', 'corrMode'].forEach(id => $(id).addEventListener('input', () => { if (!result) return; fillTable(); drawPlot(); }));
 $('corr').onclick = () => { $('corrMode').value = 'cal'; $('shift').value = 0; $('fwhm').value = 0.4; $('shape').value = 'g'; if (result) { fillTable(); drawPlot(); } };
 function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
