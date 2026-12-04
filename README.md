@@ -251,6 +251,8 @@ A separate page, linked from nowhere in the shop, that computes the UV absorptio
 
 The editor's clean-up is approximate (about 0.03 Å in bond lengths); an edited pyridine came within 0.7 mEh of the RDKit pyridine, but one excited state moved 0.3 eV between the two geometries. The colour card is honest rather than impressive: because CIS puts bands too far into the UV, small coloured molecules (p-benzoquinone, p-nitroaniline, azulene, included as examples) come out colourless, and the page says so.
 
+The page defaults to a calibrated energy correction (a straight line per basis set, fitted by `tools/calibrate-qchem.js` to 11 measured bands from the literature, quoted from memory and not re-checked; leave-one-out error about 0.7 eV; results in `qchem-calib.js`) and a fixed 0.40 eV line width. 6-31G* has no calibration yet and shows raw energies until `node tools/calibrate-qchem.js` has been run for it.
+
 Honest limits: it was compared against PySCF (agreement about 1e-5 eV in the excitation energies and 1e-8 Eh in the energies, for water, formaldehyde, ethylene, butadiene, acetone, benzene, naphthalene), but CIS itself overestimates absorption energies, by 0.5 to 1.6 eV for the seven bands compared with experiment. Treat it as showing band shape, which states are bright, and trends. Vacuum only, closed-shell, at most 120 basis functions. The page must be served over http(s); Workers do not start from `file://`. The PubChem lookup was not tested from this build environment (no outside network).
 
 ## Putting it online

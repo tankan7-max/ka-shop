@@ -144,31 +144,33 @@
     <canvas id="plot" role="img" aria-label="Absorption spectrum plot"></canvas>
     <div class="cols" style="margin-top:10px">
       <div class="sl"><label for="fwhm">Line width (FWHM): <output id="fwhmO"></output></label><input type="range" id="fwhm" min="0.05" max="1.2" step="0.01" value="0.4"></div>
-      <div class="sl"><label for="shift">Energy shift: <output id="shiftO"></output></label><input type="range" id="shift" min="-2" max="1" step="0.05" value="0"></div>
+      <div class="sl"><label for="corrMode">Energy correction</label><select id="corrMode"><option value="cal">Calibrated (recommended)</option><option value="raw">None: raw computed energies</option><option value="manual">Manual shift</option></select></div>
+      <div class="sl" id="shiftWrap" hidden><label for="shift">Manual shift: <output id="shiftO"></output></label><input type="range" id="shift" min="-2" max="1" step="0.05" value="0"></div>
       <div class="sl"><label for="shape">Line shape</label><select id="shape"><option value="g">Gaussian</option><option value="l">Lorentzian</option></select></div>
       <div class="sl"><label for="axis">Horizontal axis</label><select id="axis"><option value="nm">Wavelength (nm)</option><option value="eV">Energy (eV)</option></select></div>
     </div>
     <div class="rowf">
-      <button type="button" class="small" id="corr">Apply typical correction (−0.9 eV)</button>
+      <button type="button" class="small" id="corr">Reset to realistic defaults</button>
       <button type="button" class="small" id="dlCsv">Download spectrum (CSV)</button>
       <button type="button" class="small" id="dlStates">Download states (CSV)</button>
       <button type="button" class="small" id="dlPng">Download plot (PNG)</button>
     </div>
-    <p class="tiny" id="shiftNote">The energy shift is a manual correction you choose; it is not part of the calculation. With the shift at 0 the plot is exactly what the program computed.</p>
+    <p class="tiny" id="shiftNote"></p>
+    <p class="tiny"><b>Line width.</b> Fixed by default at 0.40 eV (about 3200 cm⁻¹) full width at half maximum, a Gaussian: a typical width of one electronic band of an organic molecule in solution (the usual range is 0.3 to 0.6 eV). It is an assumption, not a result of the calculation; a computed width needs the excited-state geometries and vibrations, which this program does not do. Slide it to see the effect.</p>
     <h3 style="font-size:15px;margin:14px 0 6px">Appearance (colour of the compound)</h3>
     <div class="appear"><div id="swatch" role="img" aria-label="Predicted colour"></div><div><b id="colName"></b><div id="colText" class="tiny"></div></div></div>
     <div class="cols"><div class="sl"><label for="conc">Concentration: <output id="concO"></output></label><input type="range" id="conc" min="-6" max="0" step="0.1" value="-2"></div>
       <div class="sl"><label><input type="checkbox" id="concAuto" checked> Choose it automatically</label><span class="tiny">so the strongest visible absorbance is 1</span></div></div>
     <p class="tiny" id="colNote"></p>
     <h3 style="font-size:15px;margin:14px 0 6px">Excited states</h3>
-    <div class="tablewrap"><table id="states"><thead><tr><th>#</th><th>Energy (eV)</th><th>Wavelength (nm)</th><th>Strength f</th><th>Main orbital jumps (share)</th></tr></thead><tbody></tbody></table></div>
+    <div class="tablewrap"><table id="states"><thead><tr><th>#</th><th>Energy (eV)</th><th>Computed (eV)</th><th>Wavelength (nm)</th><th>Strength f</th><th>Main orbital jumps (share)</th></tr></thead><tbody></tbody></table></div>
     <p class="tiny">f is the oscillator strength: about 1 is a very strong absorption, below 0.001 is effectively dark (this includes states a flat or symmetric molecule forbids). Orbitals are numbered from the lowest; HOMO is the highest occupied one.</p>
   </section>
 
   <section class="panel note" aria-labelledby="h-lim">
     <h2 id="h-lim">What this is, and what it is not</h2>
     <p><b>Method.</b> Restricted Hartree–Fock for the ground state, then configuration interaction with singles (CIS, also called the Tamm–Dancoff approximation) for the singlet excited states, in a small Gaussian basis set. The whole program is written in JavaScript and checked against the PySCF package: the energies and oscillator strengths agree to about five decimal places for water, formaldehyde, ethylene, butadiene, acetone, benzene and naphthalene.</p>
-    <p><b>Accuracy.</b> This is an early, cheap method. For the molecules I compared against experiment, the computed bright bands came out <b>0.5 to 1.6 eV too high in energy</b> (peaks too far into the ultraviolet), by an amount that changes from molecule to molecule. Use it for the shape of the spectrum, which states are bright and which are dark, and for comparing similar molecules. Do not use it to predict a colour or a wavelength to better than about ±1 eV. It handles vacuum only (no solvent), a single fixed geometry (no vibrations, so the lines are drawn with an assumed width), singlet states of closed-shell molecules, and no charge-transfer or Rydberg states done properly.</p>
+    <p><b>Accuracy.</b> This is an early, cheap method. Uncorrected, the bright bands I compared against experiment came out <b>0.5 to 1.6 eV too high</b> (too far into the ultraviolet). The default "Calibrated" mode applies a straight-line correction per basis set, fitted to 11 measured bands; that cuts the typical error to roughly <b>0.7 eV</b> (leave-one-out), and charge-transfer bands stay worse (p-nitroaniline was still about 1.3 eV off). The measured values behind the fit are literature numbers I quoted from memory (good to about 0.1 to 0.2 eV) and have not been re-checked against the papers. Use the page for the shape of the spectrum, which states are bright or dark, and comparing similar molecules, not to predict a wavelength better than about ±0.7 eV. It handles vacuum only (no solvent), one fixed geometry (no vibrations, so the line width is assumed), singlet states of closed-shell molecules, and no properly treated charge-transfer or Rydberg states.</p>
     <p><b>Size.</b> At most 120 basis functions (about 10 to 12 heavy atoms with 6-31G, fewer with 6-31G*). Larger jobs would run for a long time or run the browser out of memory.</p>
   </section>
 </main>
@@ -176,6 +178,7 @@
 <script src="qchem-examples.js"></script>
 <script src="qchem-edit.js"></script>
 <script src="qchem-colour.js"></script>
+<script src="qchem-calib.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -350,7 +353,19 @@ function showErr(m) { const e = $('runerr'); e.textContent = m; e.hidden = false
 
 // ---------------------------------------------------------------- results
 function orbName(i, nocc) { const d = i - (nocc - 1); return d === 0 ? 'HOMO' : d === 1 ? 'LUMO' : d < 0 ? `HOMO${d}` : `LUMO+${d - 1}`; }
-function shifted() { const sh = +$('shift').value; return result.states.map(s => { const e = Math.max(0.05, s.eV + sh); return { ...s, E: e, lam: 1239.841984 / e }; }); }
+function corrFor() { return typeof QCHEM_CALIB !== 'undefined' ? QCHEM_CALIB[result.basis] : undefined; }
+function shifted() {   // the states with the chosen energy correction applied (the oscillator strengths are left as computed)
+  const mode = $('corrMode').value, c = corrFor(), sh = +$('shift').value;
+  return result.states.map(s => { const e = Math.max(0.05, mode === 'cal' && c ? c.a * s.eV + c.b : mode === 'manual' ? s.eV + sh : s.eV); return { ...s, E: e, lam: 1239.841984 / e }; });
+}
+function corrNote() {
+  const mode = $('corrMode').value, c = corrFor(); $('shiftWrap').hidden = mode !== 'manual';
+  if (mode === 'raw') return 'No correction: these are exactly the energies the program computed. For the molecules I compared with experiment they come out 0.5 to 1.6 eV too high.';
+  if (mode === 'manual') return 'Manual shift: you add a constant to every computed energy. It is a guess you make, not something the program knows.';
+  if (!c) return 'No calibration is available for this basis set; showing raw energies.';
+  return `Calibrated: each computed energy E is replaced by ${c.a.toFixed(3)} × E + ${c.b.toFixed(3)} eV, a straight line fitted to ${c.n} measured absorption maxima of small organic molecules (${r2(c.rawRms)} eV RMS error before, ${r2(c.rms)} eV after; leave-one-out ${r2(c.loo)} eV, which is the honest estimate for a new molecule). Expect an error of roughly ±${r2(c.loo)} eV, larger for charge-transfer bands (the worst case, ${c.worst.l}, was off by ${c.worst.e > 0 ? '+' : ''}${c.worst.e} eV even when left out of the fit). Only bands like those in the fit set are covered: small closed-shell organic molecules, valence π→π* and n→π* bands.`;
+}
+const r2 = v => v.toFixed(2);
 function showResult() {
   $('results').hidden = false; const r = result;
   $('summary').textContent = `${mol.label || 'Molecule'} · ${r.basis} · ${r.nbf} basis functions · HF energy ${r.energy.toFixed(6)} Eh (${r.iterations} iterations) · computed in ${r.seconds.toFixed(1)} s`;
@@ -358,7 +373,7 @@ function showResult() {
 }
 function fillTable() {
   const tb = $('states').tBodies[0]; tb.textContent = ''; const st = shifted();
-  st.forEach(s => { const tr = tb.insertRow(); [s.n, s.E.toFixed(3), s.lam.toFixed(1), s.f < 1e-4 ? (s.f < 1e-8 ? '0' : s.f.toExponential(1)) : s.f.toFixed(4), s.trans.slice(0, 3).map(t => `${orbName(t.from, result.nocc)}→${orbName(t.to, result.nocc)} (${Math.round(t.w * 100)}%)`).join(', ')].forEach(v => { tr.insertCell().textContent = v; }); });
+  st.forEach(s => { const tr = tb.insertRow(); [s.n, s.E.toFixed(3), s.eV.toFixed(3), s.lam.toFixed(1), s.f < 1e-4 ? (s.f < 1e-8 ? '0' : s.f.toExponential(1)) : s.f.toFixed(4), s.trans.slice(0, 3).map(t => `${orbName(t.from, result.nocc)}→${orbName(t.to, result.nocc)} (${Math.round(t.w * 100)}%)`).join(', ')].forEach(v => { tr.insertCell().textContent = v; }); });
 }
 function spectrum(axisVals) {   // epsilon (M^-1 cm^-1) at each wavelength in nm
   const st = shifted(), fw = +$('fwhm').value, lor = $('shape').value === 'l';
@@ -385,7 +400,7 @@ function drawPlot() {
   for (const s of st) { if (s.lam < lo || s.lam > hi || s.f < 1e-6) continue; const x = X(s.lam); g.beginPath(); g.moveTo(x, T + ph); g.lineTo(x, T + ph - s.f / fmax * ph * 0.35); g.stroke(); }
   g.strokeStyle = '#1a6a60'; g.lineWidth = 2.2; g.beginPath(); eps.forEach((e, i) => { const x = X(nm[i]), y = Y(e); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
   g.strokeStyle = '#9aa7ab'; g.lineWidth = 1; g.strokeRect(L, T, pw, ph);
-  const sh = +$('shift').value; $('fwhmO').textContent = (+$('fwhm').value).toFixed(2) + ' eV'; $('shiftO').textContent = (sh > 0 ? '+' : '') + sh.toFixed(2) + ' eV';
+  const sh = +$('shift').value; $('shiftNote').textContent = corrNote(); $('fwhmO').textContent = (+$('fwhm').value).toFixed(2) + ' eV'; $('shiftO').textContent = (sh > 0 ? '+' : '') + sh.toFixed(2) + ' eV';
   updateColour();
   cv.setAttribute('aria-label', `Absorption spectrum. Strongest computed absorption at ${[...st].sort((a, b) => b.f - a.f)[0].lam.toFixed(0)} nanometres.`);
 }
@@ -397,18 +412,19 @@ function updateColour() {
   $('swatch').style.background = a.hex; $('swatch').setAttribute('aria-label', 'Predicted colour: ' + a.name); $('colName').textContent = a.name.charAt(0).toUpperCase() + a.name.slice(1) + '  ' + a.hex;
   const vis = a.absorbMax * a.conc > 0.02;
   $('colText').textContent = vis ? `It absorbs ${a.absorbs} light (strongest near ${a.absorbNm} nm), so the transmitted light looks ${a.name}.` : 'No absorption in the visible range (380 to 780 nm) is predicted, so the compound is predicted colourless (white as a solid).';
-  const top = Math.max(...result.states.map(s => s.eV)) + (+$('shift').value), notes = [];
+  const top = Math.max(...shifted().map(s => s.E)), notes = [], mode = $('corrMode').value, c = corrFor();
   if (top < 3.4) notes.push('Only states below about ' + top.toFixed(1) + ' eV were computed; raise "Excited states" to be sure no visible bands are missing.');
-  notes.push('Reliability: this method usually puts bands at too high an energy (too far into the UV), so it tends to predict "colourless", including for compounds that are really coloured. For example, p-benzoquinone, p-nitroaniline and azulene all come out colourless here although they are yellow, yellow and blue. Treat "colourless" as "no visible absorption predicted by this method". The colour also changes with the energy shift above, which is only a manual guess, and the line width is assumed, not computed.');
+  if (mode === 'cal' && c) notes.push(`Reliability: the colour uses the calibrated energies, which are still uncertain by about ±${r2(c.loo)} eV. In the visible range that is about ±${Math.round(500 * 500 * c.loo / 1239.84 / 10) * 10} nm at 500 nm, roughly a whole colour band, so treat the predicted colour as a rough guide (and "colourless" as "probably absorbs mainly in the UV"). The line width is assumed, not computed.`);
+  else notes.push('Reliability: with raw energies this method puts bands too far into the UV, so it tends to predict "colourless", even for compounds that really are coloured. Switch the energy correction to "Calibrated" for a more realistic estimate.');
   $('colNote').textContent = notes.join(' ');
 }
 ['conc', 'concAuto'].forEach(id => $(id).addEventListener('input', updateColour));
-['fwhm', 'shift', 'shape', 'axis'].forEach(id => $(id).addEventListener('input', () => { if (!result) return; fillTable(); drawPlot(); }));
-$('corr').onclick = () => { $('shift').value = -0.9; if (result) { fillTable(); drawPlot(); } };
+['fwhm', 'shift', 'shape', 'axis', 'corrMode'].forEach(id => $(id).addEventListener('input', () => { if (!result) return; fillTable(); drawPlot(); }));
+$('corr').onclick = () => { $('corrMode').value = 'cal'; $('shift').value = 0; $('fwhm').value = 0.4; $('shape').value = 'g'; if (result) { fillTable(); drawPlot(); } };
 function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 const base = () => (mol.label || 'molecule').replace(/[^\w.-]+/g, '_');
 $('dlCsv').onclick = () => { const nm = []; for (let x = 120; x <= 1000; x += 1) nm.push(x); const e = spectrum(nm); download(`${base()}-spectrum.csv`, 'wavelength_nm,epsilon_M-1cm-1\n' + nm.map((x, i) => `${x},${e[i].toFixed(3)}`).join('\n') + '\n', 'text/csv'); };
-$('dlStates').onclick = () => download(`${base()}-states.csv`, 'state,energy_eV,wavelength_nm,oscillator_strength,computed_energy_eV,shift_eV\n' + shifted().map(s => `${s.n},${s.E.toFixed(4)},${s.lam.toFixed(2)},${s.f.toExponential(4)},${s.eV.toFixed(4)},${$('shift').value}`).join('\n') + '\n', 'text/csv');
+$('dlStates').onclick = () => download(`${base()}-states.csv`, 'state,energy_eV,wavelength_nm,oscillator_strength,computed_energy_eV,energy_correction\n' + shifted().map(s => `${s.n},${s.E.toFixed(4)},${s.lam.toFixed(2)},${s.f.toExponential(4)},${s.eV.toFixed(4)},${$('corrMode').value}`).join('\n') + '\n', 'text/csv');
 $('dlPng').onclick = () => $('plot').toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `${base()}-spectrum.png`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
 
 if (location.protocol === 'file:') { $('fileWarn').hidden = false; }
