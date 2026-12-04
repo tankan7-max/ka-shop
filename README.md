@@ -251,6 +251,10 @@ A separate page, linked from nowhere in the shop, that computes the UV absorptio
 
 The editor's clean-up is approximate (about 0.03 Å in bond lengths); an edited pyridine came within 0.7 mEh of the RDKit pyridine, but one excited state moved 0.3 eV between the two geometries. The colour card is honest rather than impressive: because CIS puts bands too far into the UV, small coloured molecules (p-benzoquinone, p-nitroaniline, azulene, included as examples) come out colourless, and the page says so.
 
+The page defaults to a calibrated energy correction (a straight line per basis set, fitted by `tools/calibrate-qchem.js` to 11 measured bands from the literature, quoted from memory and not re-checked; leave-one-out error about 0.7 eV; results in `qchem-calib.js`) and a fixed 0.40 eV line width. All four basis sets are calibrated (the raw benchmark states are kept in `tools/qchem-benchmark.json`, so the fit can be re-run with `node tools/calibrate-qchem.js --no-compute`).
+
+The colour card assumes a neat liquid by default: concentration = 1000 × density ÷ molar mass (for example 9.92 M for a compound of 114.16 g/mol at 1.13 g/mL), seen through a layer you choose (1 mm, 1 cm or 10 cm). The densities of the examples are approximate values from memory and can be edited on the page; some examples are really gases or solids. The colour always uses Gaussian lines, because the far wings of a Lorentzian would wrongly absorb visible light in a neat liquid.
+
 Honest limits: it was compared against PySCF (agreement about 1e-5 eV in the excitation energies and 1e-8 Eh in the energies, for water, formaldehyde, ethylene, butadiene, acetone, benzene, naphthalene), but CIS itself overestimates absorption energies, by 0.5 to 1.6 eV for the seven bands compared with experiment. Treat it as showing band shape, which states are bright, and trends. Vacuum only, closed-shell, at most 120 basis functions. The page must be served over http(s); Workers do not start from `file://`. The PubChem lookup was not tested from this build environment (no outside network).
 
 ## Putting it online
