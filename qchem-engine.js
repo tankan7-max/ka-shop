@@ -251,15 +251,15 @@ function runCalculation(input, cb = {}) {
   const atoms = input.atoms.map(a => ({ sym: a.sym, Z: Z_OF[a.sym], x: a.x / BOHR, y: a.y / BOHR, z: a.z / BOHR }));
   if (atoms.some(a => !a.Z)) throw new Error('Unsupported element. Supported: H to Ar.');
   const charge = input.charge | 0, nelec = atoms.reduce((t, a) => t + a.Z, 0) - charge;
-  if (nelec % 2) throw new Error(`This molecule has ${nelec} electrons (an odd number). Only closed-shell molecules (an even number of electrons) can be calculated; check the charge.`);
-  if (nelec < 2) throw new Error('There are no electrons to calculate.');
-  const nocc = nelec / 2, basisName = input.basis || '6-31G', nroots = Math.max(1, input.nroots || 10);
+  if (nelec < 1) throw new Error('There are no electrons to calculate.');
+  const open = nelec % 2 === 1;   // one unpaired electron: a doublet, done with unrestricted Hartree-Fock
+  const nocc = open ? (nelec + 1) / 2 : nelec / 2, basisName = input.basis || '6-31G', nroots = Math.max(1, input.nroots || 10);
   const { shells, nbf } = buildBasis(atoms, basisName), nmax = input.maxBasis || 120;
   if (nbf > nmax) throw new Error(`This molecule needs ${nbf} basis functions with ${basisName}; this page's limit is ${nmax}. Choose a smaller basis set (STO-3G) or a smaller molecule.`);
   if (nocc >= nbf) throw new Error('The basis set has too few functions for this molecule.');
   const nvir = nbf - nocc;
   let enuc = 0; for (let i = 0; i < atoms.length; i++) for (let j = 0; j < i; j++) enuc += atoms[i].Z * atoms[j].Z / Math.hypot(atoms[i].x - atoms[j].x, atoms[i].y - atoms[j].y, atoms[i].z - atoms[j].z);
-  log(`${atoms.length} atoms, ${nelec} electrons, ${basisName}: ${nbf} basis functions, ${nocc} occupied orbitals`);
+  log(`${atoms.length} atoms, ${nelec} electrons${open ? ' (open shell, doublet)' : ''}, ${basisName}: ${nbf} basis functions, ${nocc} occupied orbitals`);
 
   // shell pairs (shell index of A >= shell index of B)
   progress('Integrals', 0, 'Building shell pairs');
@@ -293,6 +293,8 @@ function runCalculation(input, cb = {}) {
   }
   log(`Integrals done in ${((Date.now() - t0) / 1000).toFixed(1)} s (${Math.round(100 * skipped / (pairs.length * (pairs.length + 1) / 2))}% of shell quartets skipped as negligible)`);
   const pidx = new Int32Array(nbf * nbf); for (let i = 0; i < nbf; i++) for (let j = 0; j < nbf; j++) pidx[i * nbf + j] = pairIndex(i, j);
+
+  if (open) return runOpen({ atoms, nbf, nA: nocc, nB: nocc - 1, eri, one, enuc, basisName, nroots, input, progress, log, cancelled, t0, np, nelec });
 
   // --- Hartree-Fock ---
   const { S, T, V } = one, H = new Float64Array(nbf * nbf); for (let i = 0; i < H.length; i++) H[i] = T[i] + V[i];
@@ -349,50 +351,161 @@ function runCalculation(input, cb = {}) {
 
   // --- CIS: transform the integrals we need, build the matrix, find the lowest roots ---
   progress('Excited states', 0, 'Transforming integrals to molecular orbitals');
-  const Cocc = new Float64Array(nbf * nocc), Cvir = new Float64Array(nbf * nvir);
-  for (let i = 0; i < nbf; i++) { for (let k = 0; k < nocc; k++) Cocc[i * nocc + k] = C[i * nbf + k]; for (let k = 0; k < nvir; k++) Cvir[i * nvir + k] = C[i * nbf + nocc + k]; }
-  const nov = nocc * nvir, M = new Float64Array(nbf * nbf), tmp = new Float64Array(nocc * nbf);
-  const Yov = new Float64Array(np * nov), Zoo = new Float64Array(np * nocc * nocc);
-  const CoccT = transpose(Cocc, nbf, nocc);
+  const ncore = input.frozenCore ? Math.min(coreCount(atoms), nocc - 1) : 0, no = nocc - ncore;   // frozen core: the inner-shell orbitals are left out of the excitations
+  const Cocc = new Float64Array(nbf * no), Cvir = new Float64Array(nbf * nvir);
+  for (let i = 0; i < nbf; i++) { for (let k = 0; k < no; k++) Cocc[i * no + k] = C[i * nbf + ncore + k]; for (let k = 0; k < nvir; k++) Cvir[i * nvir + k] = C[i * nbf + nocc + k]; }
+  const nov = no * nvir, M = new Float64Array(nbf * nbf), tmp = new Float64Array(no * nbf);
+  const Yov = new Float64Array(np * nov), Zoo = new Float64Array(np * no * no);
+  const CoccT = transpose(Cocc, nbf, no);
   for (let L = 0; L < np; L++) {
     // the matrix (mu nu | L) over all mu, nu
     for (let i = 0; i < nbf; i++) for (let j = 0; j <= i; j++) { const v = eri[L >= (i * (i + 1) / 2 + j) ? L * (L + 1) / 2 + (i * (i + 1) / 2 + j) : (i * (i + 1) / 2 + j) * ((i * (i + 1) / 2 + j) + 1) / 2 + L]; M[i * nbf + j] = M[j * nbf + i] = v; }
-    for (let i = 0; i < nocc; i++) for (let m = 0; m < nbf; m++) { let s = 0; for (let n = 0; n < nbf; n++) s += CoccT[i * nbf + n] * M[n * nbf + m]; tmp[i * nbf + m] = s; }
-    for (let i = 0; i < nocc; i++) { for (let a = 0; a < nvir; a++) { let s = 0; for (let m = 0; m < nbf; m++) s += tmp[i * nbf + m] * Cvir[m * nvir + a]; Yov[L * nov + i * nvir + a] = s; } for (let j = 0; j < nocc; j++) { let s = 0; for (let m = 0; m < nbf; m++) s += tmp[i * nbf + m] * Cocc[m * nocc + j]; Zoo[L * nocc * nocc + i * nocc + j] = s; } }
+    for (let i = 0; i < no; i++) for (let m = 0; m < nbf; m++) { let s = 0; for (let n = 0; n < nbf; n++) s += CoccT[i * nbf + n] * M[n * nbf + m]; tmp[i * nbf + m] = s; }
+    for (let i = 0; i < no; i++) { for (let a = 0; a < nvir; a++) { let s = 0; for (let m = 0; m < nbf; m++) s += tmp[i * nbf + m] * Cvir[m * nvir + a]; Yov[L * nov + i * nvir + a] = s; } for (let j = 0; j < no; j++) { let s = 0; for (let m = 0; m < nbf; m++) s += tmp[i * nbf + m] * Cocc[m * no + j]; Zoo[L * no * no + i * no + j] = s; } }
     if ((L & 255) === 0) { progress('Excited states', 0.4 * L / np, 'Transforming integrals (1/2)'); if (cancelled()) throw new Error('Cancelled'); }
   }
   // A[ia,jb] = delta (e_a - e_i) + 2 (ia|jb) - (ij|ab)
-  const A = new Float64Array(nov * nov), W = new Float64Array(nbf * nbf), t2 = new Float64Array(nocc * nbf);
+  const A = new Float64Array(nov * nov), W = new Float64Array(nbf * nbf), t2 = new Float64Array(no * nbf);
   const fillW = (src, off, stride) => { for (let i = 0; i < nbf; i++) for (let j = 0; j <= i; j++) W[i * nbf + j] = W[j * nbf + i] = src[(i * (i + 1) / 2 + j) * stride + off]; };
   for (let ia = 0; ia < nov; ia++) {   // (ia|jb)
     fillW(Yov, ia, nov);
-    for (let j = 0; j < nocc; j++) for (let m = 0; m < nbf; m++) { let s = 0; for (let n = 0; n < nbf; n++) s += Cocc[n * nocc + j] * W[n * nbf + m]; t2[j * nbf + m] = s; }
-    for (let j = 0; j < nocc; j++) for (let b = 0; b < nvir; b++) { let s = 0; for (let m = 0; m < nbf; m++) s += t2[j * nbf + m] * Cvir[m * nvir + b]; A[ia * nov + j * nvir + b] += 2 * s; }
+    for (let j = 0; j < no; j++) for (let m = 0; m < nbf; m++) { let s = 0; for (let n = 0; n < nbf; n++) s += Cocc[n * no + j] * W[n * nbf + m]; t2[j * nbf + m] = s; }
+    for (let j = 0; j < no; j++) for (let b = 0; b < nvir; b++) { let s = 0; for (let m = 0; m < nbf; m++) s += t2[j * nbf + m] * Cvir[m * nvir + b]; A[ia * nov + j * nvir + b] += 2 * s; }
     if ((ia & 63) === 0) { progress('Excited states', 0.4 + 0.3 * ia / nov, 'Transforming integrals (2/2)'); if (cancelled()) throw new Error('Cancelled'); }
   }
   const t3 = new Float64Array(nvir * nbf);
-  for (let ij = 0; ij < nocc * nocc; ij++) {   // (ij|ab)
-    fillW(Zoo, ij, nocc * nocc); const i = Math.floor(ij / nocc), j = ij % nocc;
+  for (let ij = 0; ij < no * no; ij++) {   // (ij|ab)
+    fillW(Zoo, ij, no * no); const i = Math.floor(ij / no), j = ij % no;
     for (let a = 0; a < nvir; a++) for (let m = 0; m < nbf; m++) { let s = 0; for (let n = 0; n < nbf; n++) s += Cvir[n * nvir + a] * W[n * nbf + m]; t3[a * nbf + m] = s; }
     for (let a = 0; a < nvir; a++) for (let b = 0; b < nvir; b++) { let s = 0; for (let m = 0; m < nbf; m++) s += t3[a * nbf + m] * Cvir[m * nvir + b]; A[(i * nvir + a) * nov + j * nvir + b] -= s; }
   }
-  for (let i = 0; i < nocc; i++) for (let a = 0; a < nvir; a++) A[(i * nvir + a) * nov + i * nvir + a] += eps[nocc + a] - eps[i];
+  for (let i = 0; i < no; i++) for (let a = 0; a < nvir; a++) A[(i * nvir + a) * nov + i * nvir + a] += eps[nocc + a] - eps[ncore + i];
   progress('Excited states', 0.75, 'Solving for the excited states');
   const k = Math.min(nroots, nov), sol = nov <= 400 ? denseLowest(A, nov, k) : davidson(A, nov, k, cancelled);
   // transition dipoles between the occupied and virtual orbitals, in the molecular-orbital basis
-  const dip = one.D.map(Dm => { const o = new Float64Array(nov), tm = matmul(CoccT, Dm, nocc, nbf, nbf); for (let i = 0; i < nocc; i++) for (let a = 0; a < nvir; a++) { let s = 0; for (let m = 0; m < nbf; m++) s += tm[i * nbf + m] * Cvir[m * nvir + a]; o[i * nvir + a] = s; } return o; });
+  const dip = one.D.map(Dm => { const o = new Float64Array(nov), tm = matmul(CoccT, Dm, no, nbf, nbf); for (let i = 0; i < no; i++) for (let a = 0; a < nvir; a++) { let s = 0; for (let m = 0; m < nbf; m++) s += tm[i * nbf + m] * Cvir[m * nvir + a]; o[i * nvir + a] = s; } return o; });
   const states = [];
   for (let n = 0; n < k; n++) {
     const w = sol.w[n], x = sol.V[n]; let nrm = 0; for (let i = 0; i < nov; i++) nrm += x[i] * x[i]; nrm = Math.sqrt(nrm);
     const mu = dip.map(d => { let s = 0; for (let i = 0; i < nov; i++) s += d[i] * x[i] / nrm; return Math.SQRT2 * s; });   // singlet transition dipole
     const f = (2 / 3) * w * (mu[0] * mu[0] + mu[1] * mu[1] + mu[2] * mu[2]), trans = [];
-    for (let i = 0; i < nov; i++) { const wt = (x[i] / nrm) ** 2; if (wt > 0.04) trans.push({ from: Math.floor(i / nvir), to: nocc + (i % nvir), w: wt, sign: Math.sign(x[i]) }); }
+    for (let i = 0; i < nov; i++) { const wt = (x[i] / nrm) ** 2; if (wt > 0.04) trans.push({ from: ncore + Math.floor(i / nvir), to: nocc + (i % nvir), w: wt, sign: Math.sign(x[i]) }); }
     trans.sort((a, b) => b.w - a.w);
     states.push({ n: n + 1, omega: w, eV: w * HARTREE_EV, nm: 1239.841984 / (w * HARTREE_EV), f, mu, trans: trans.slice(0, 5) });
   }
   progress('Done', 1, 'Finished');
   log(`Finished in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-  return { nbf, nelec, nocc, nvir, basis: basisName, enuc, energy: E, iterations: iter, orbitalEnergies: Array.from(eps), states, seconds: (Date.now() - t0) / 1000 };
+  return { nbf, nelec, nocc, nvir, ncore, basis: basisName, enuc, energy: E, iterations: iter, orbitalEnergies: Array.from(eps), states, seconds: (Date.now() - t0) / 1000 };
+}
+
+function coreCount(atoms) { return atoms.reduce((t, a) => t + (a.Z <= 2 ? 0 : a.Z <= 10 ? 1 : 5), 0); }   // inner-shell orbitals: 1s for Li-Ne, 1s2s2p for Na-Ar
+
+// Open-shell molecules with one unpaired electron (radical cations, for example): unrestricted Hartree-Fock, then unrestricted CIS
+// (the same Tamm-Dancoff idea, with alpha and beta excitations). The inner-shell orbitals are frozen unless input.frozenCore === false.
+function runOpen(c) {
+  const { atoms, nbf, nA, nB, eri, one, enuc, basisName, nroots, input, progress, log, cancelled, t0, np, nelec } = c;
+  const { S, T, V } = one, H = new Float64Array(nbf * nbf); for (let i = 0; i < H.length; i++) H[i] = T[i] + V[i];
+  const eS = eigSym(S, nbf); if (eS.w[0] < 1e-8) throw new Error('The basis functions are almost linearly dependent (is the geometry sensible, with no atoms on top of each other?).');
+  const X = new Float64Array(nbf * nbf);
+  for (let i = 0; i < nbf; i++) for (let j = 0; j < nbf; j++) { let s = 0; for (let k = 0; k < nbf; k++) s += eS.V[i * nbf + k] * eS.V[j * nbf + k] / Math.sqrt(eS.w[k]); X[i * nbf + j] = s; }
+  const XT = transpose(X, nbf, nbf), nn = nbf * nbf;
+  const diag = F => { const Fp = matmul(XT, matmul(F, X, nbf, nbf, nbf), nbf, nbf, nbf), e = eigSym(Fp, nbf); return { w: e.w, C: matmul(X, e.V, nbf, nbf, nbf) }; };
+  const dens = (C, n) => { const P = new Float64Array(nn); for (let i = 0; i < nbf; i++) for (let j = 0; j <= i; j++) { let s = 0; for (let k = 0; k < n; k++) s += C[i * nbf + k] * C[j * nbf + k]; P[i * nbf + j] = P[j * nbf + i] = s; } return P; };
+  const jk3 = (Pt, Pa, Pb) => {   // Coulomb matrix from the total density, exchange matrices from each spin density (same bookkeeping as the closed-shell code)
+    const J = new Float64Array(nn), Ka = new Float64Array(nn), Kb = new Float64Array(nn); let idx = 0;
+    for (let a = 0; a < nbf; a++) for (let b = 0; b <= a; b++) {
+      const pab = a * (a + 1) / 2 + b;
+      for (let c2 = 0; c2 <= a; c2++) for (let d = 0, dm = (c2 === a ? b : c2); d <= dm; d++) {
+        const x0 = eri[idx++]; if (x0 === 0) continue; const pcd = c2 * (c2 + 1) / 2 + d; let x = x0; if (a === b) x *= 0.5; if (c2 === d) x *= 0.5; if (pab === pcd) x *= 0.5;
+        const ab = a * nbf + b, ba = b * nbf + a, cd = c2 * nbf + d, dc = d * nbf + c2, bd = b * nbf + d, ad = a * nbf + d, bc = b * nbf + c2, ac = a * nbf + c2, db = d * nbf + b, ca = c2 * nbf + a, cb = c2 * nbf + b, da = d * nbf + a;
+        const jc = x * (Pt[cd] + Pt[dc]), jab = x * (Pt[ab] + Pt[ba]); J[ab] += jc; J[ba] += jc; J[cd] += jab; J[dc] += jab;
+        for (const [K, P] of [[Ka, Pa], [Kb, Pb]]) {
+          K[a * nbf + c2] += x * P[bd]; K[b * nbf + c2] += x * P[ad]; K[a * nbf + d] += x * P[bc]; K[b * nbf + d] += x * P[ac];
+          K[ca] += x * P[db]; K[d * nbf + a] += x * P[cb]; K[cb] += x * P[da]; K[db] += x * P[ca];
+        }
+      }
+    }
+    return { J, Ka, Kb };
+  };
+  let F0 = new Float64Array(nn); for (let i = 0; i < nbf; i++) for (let j = 0; j < nbf; j++) F0[i * nbf + j] = i === j ? H[i * nbf + i] : 0.875 * S[i * nbf + j] * (H[i * nbf + i] + H[j * nbf + j]);
+  let g = diag(F0), Ca = g.C, Cb = g.C, ea = g.w, eb = g.w, Pa = dens(Ca, nA), Pb = dens(Cb, nA), Eold = 0, E = 0, converged = false, iter = 0, Fa, Fb, nBcur = nA;   // phase 1: the neutral closed-shell molecule (equal numbers of alpha and beta electrons); phase 2 then removes one beta electron
+  const dF = [], dE = [];
+  for (iter = 1; iter <= 200; iter++) {
+    const Pt = new Float64Array(nn); for (let i = 0; i < nn; i++) Pt[i] = Pa[i] + Pb[i];
+    const { J, Ka, Kb } = jk3(Pt, Pa, Pb); Fa = new Float64Array(nn); Fb = new Float64Array(nn);
+    for (let i = 0; i < nn; i++) { Fa[i] = H[i] + J[i] - Ka[i]; Fb[i] = H[i] + J[i] - Kb[i]; }
+    E = enuc; for (let i = 0; i < nn; i++) E += 0.5 * (Pt[i] * H[i] + Pa[i] * Fa[i] + Pb[i] * Fb[i]);
+    const errOf = (F, P) => { const FPS = matmul(F, matmul(P, S, nbf, nbf, nbf), nbf, nbf, nbf), e = new Float64Array(nn), SPF = transpose(FPS, nbf, nbf); for (let i = 0; i < nn; i++) e[i] = FPS[i] - SPF[i]; return matmul(XT, matmul(e, X, nbf, nbf, nbf), nbf, nbf, nbf); };
+    const ea1 = errOf(Fa, Pa), eb1 = errOf(Fb, Pb), err = new Float64Array(2 * nn); err.set(ea1); err.set(eb1, nn); let rms = 0; for (let i = 0; i < err.length; i++) rms += err[i] * err[i]; rms = Math.sqrt(rms / err.length);
+    progress('SCF', Math.min(0.99, iter / 40), `SCF iteration ${iter}: E = ${E.toFixed(8)} Eh`); log(`  UHF ${iter}: E = ${E.toFixed(9)}  rms error ${rms.toExponential(1)}`);
+    if (nBcur !== nB && rms < 1e-4 && Math.abs(E - Eold) < 1e-7) { nBcur = nB; Pb = dens(Cb, nBcur); dF.length = 0; dE.length = 0; Eold = 0; log('  closed-shell start converged; removing one beta electron'); continue; }
+    if (nBcur === nB && Math.abs(E - Eold) < 1e-9 && rms < 1e-7) { converged = true; break; }
+    Eold = E; const FF = new Float64Array(2 * nn); FF.set(Fa); FF.set(Fb, nn); dF.push(FF); dE.push(err); if (dF.length > 8) { dF.shift(); dE.shift(); }
+    let Fuse = FF;
+    if (dF.length >= 2) {
+      const m = dF.length, B = new Float64Array((m + 1) * (m + 1)), rhs = new Float64Array(m + 1); rhs[m] = -1;
+      for (let i = 0; i < m; i++) { for (let j = 0; j <= i; j++) { let s = 0; for (let k = 0; k < dE[i].length; k++) s += dE[i][k] * dE[j][k]; B[i * (m + 1) + j] = B[j * (m + 1) + i] = s; } B[i * (m + 1) + m] = B[m * (m + 1) + i] = -1; }
+      const sol = solveLinear(B, rhs, m + 1); if (sol) { Fuse = new Float64Array(2 * nn); for (let i = 0; i < m; i++) for (let k = 0; k < Fuse.length; k++) Fuse[k] += sol[i] * dF[i][k]; }
+    }
+    const da = diag(Fuse.subarray(0, nn)), db = diag(Fuse.subarray(nn)); Ca = da.C; Cb = db.C; ea = da.w; eb = db.w;
+    const Pan = dens(Ca, nA), Pbn = dens(Cb, nBcur);
+    if (iter < 3) { for (let i = 0; i < nn; i++) { Pa[i] = 0.5 * Pa[i] + 0.5 * Pan[i]; Pb[i] = 0.5 * Pb[i] + 0.5 * Pbn[i]; } } else { Pa = Pan; Pb = Pbn; }
+    if (cancelled()) throw new Error('Cancelled');
+  }
+  if (!converged) throw new Error('The open-shell (UHF) calculation did not converge. Try a smaller basis set or check the geometry and charge.');
+  { const da = diag(Fa), db = diag(Fb); Ca = da.C; Cb = db.C; ea = da.w; eb = db.w; }
+  // spin contamination: <S^2> should be 0.75 for a clean doublet
+  const SCb = matmul(S, Cb, nbf, nbf, nbf); let ovl = 0; for (let i = 0; i < nA; i++) for (let j = 0; j < nB; j++) { let t = 0; for (let m = 0; m < nbf; m++) t += Ca[m * nbf + i] * SCb[m * nbf + j]; ovl += t * t; }
+  const sz = (nA - nB) / 2, s2 = sz * (sz + 1) + nB - ovl;
+  log(`UHF converged in ${iter} iterations: E = ${E.toFixed(8)} Eh, <S^2> = ${s2.toFixed(3)} (0.750 would be a pure doublet)`);
+
+  // --- unrestricted CIS ---
+  progress('Excited states', 0, 'Transforming integrals to molecular orbitals');
+  const ncore = input.frozenCore === false ? 0 : coreCount(atoms);
+  const sp = [[nA, Ca, ea], [nB, Cb, eb]].map(([n, C, eps]) => {
+    const nc = Math.min(ncore, Math.max(0, n - 1)), o = n - nc, v = nbf - n, Co = new Float64Array(nbf * o), Cv = new Float64Array(nbf * v);
+    for (let i = 0; i < nbf; i++) { for (let k = 0; k < o; k++) Co[i * o + k] = C[i * nbf + nc + k]; for (let k = 0; k < v; k++) Cv[i * v + k] = C[i * nbf + n + k]; }
+    return { n, nc, o, v, ov: o * v, Co, Cv, eps, CoT: transpose(Co, nbf, o) };
+  });
+  const N = sp[0].ov + sp[1].ov; if (N < 1) throw new Error('There are no excitations to compute.'); sp[0].off = 0; sp[1].off = sp[0].ov;
+  const Mx = new Float64Array(nn);
+  for (const s of sp) { s.Y = new Float64Array(np * s.ov); s.Z = new Float64Array(np * s.o * s.o); }
+  for (let L = 0; L < np; L++) {
+    for (let i = 0; i < nbf; i++) for (let j = 0; j <= i; j++) { const pij = i * (i + 1) / 2 + j, v = eri[L >= pij ? L * (L + 1) / 2 + pij : pij * (pij + 1) / 2 + L]; Mx[i * nbf + j] = Mx[j * nbf + i] = v; }
+    for (const s of sp) { if (!s.o) continue; const tmp = new Float64Array(s.o * nbf);
+      for (let i = 0; i < s.o; i++) for (let m = 0; m < nbf; m++) { let q = 0; for (let n2 = 0; n2 < nbf; n2++) q += s.CoT[i * nbf + n2] * Mx[n2 * nbf + m]; tmp[i * nbf + m] = q; }
+      for (let i = 0; i < s.o; i++) { for (let a = 0; a < s.v; a++) { let q = 0; for (let m = 0; m < nbf; m++) q += tmp[i * nbf + m] * s.Cv[m * s.v + a]; s.Y[L * s.ov + i * s.v + a] = q; } for (let j = 0; j < s.o; j++) { let q = 0; for (let m = 0; m < nbf; m++) q += tmp[i * nbf + m] * s.Co[m * s.o + j]; s.Z[L * s.o * s.o + i * s.o + j] = q; } } }
+    if ((L & 255) === 0) { progress('Excited states', 0.4 * L / np, 'Transforming integrals (1/2)'); if (cancelled()) throw new Error('Cancelled'); }
+  }
+  // A[(s,ia),(t,jb)] = delta (e_a - e_i) + (ia|jb) - delta_st (ij|ab)
+  const A = new Float64Array(N * N), W = new Float64Array(nn);
+  const fillW = (src, off, stride) => { for (let i = 0; i < nbf; i++) for (let j = 0; j <= i; j++) W[i * nbf + j] = W[j * nbf + i] = src[(i * (i + 1) / 2 + j) * stride + off]; };
+  for (const s of sp) for (let ia = 0; ia < s.ov; ia++) {
+    fillW(s.Y, ia, s.ov);
+    for (const t of sp) { if (!t.o) continue; const t2 = new Float64Array(t.o * nbf);
+      for (let j = 0; j < t.o; j++) for (let m = 0; m < nbf; m++) { let q = 0; for (let n2 = 0; n2 < nbf; n2++) q += t.Co[n2 * t.o + j] * W[n2 * nbf + m]; t2[j * nbf + m] = q; }
+      for (let j = 0; j < t.o; j++) for (let b = 0; b < t.v; b++) { let q = 0; for (let m = 0; m < nbf; m++) q += t2[j * nbf + m] * t.Cv[m * t.v + b]; A[(s.off + ia) * N + t.off + j * t.v + b] += q; } }
+    if ((ia & 63) === 0) { progress('Excited states', 0.4 + 0.3 * (s.off + ia) / N, 'Transforming integrals (2/2)'); if (cancelled()) throw new Error('Cancelled'); }
+  }
+  for (const s of sp) { if (!s.o) continue; const t3 = new Float64Array(s.v * nbf);
+    for (let ij = 0; ij < s.o * s.o; ij++) { fillW(s.Z, ij, s.o * s.o); const i = Math.floor(ij / s.o), j = ij % s.o;
+      for (let a = 0; a < s.v; a++) for (let m = 0; m < nbf; m++) { let q = 0; for (let n2 = 0; n2 < nbf; n2++) q += s.Cv[n2 * s.v + a] * W[n2 * nbf + m]; t3[a * nbf + m] = q; }
+      for (let a = 0; a < s.v; a++) for (let b = 0; b < s.v; b++) { let q = 0; for (let m = 0; m < nbf; m++) q += t3[a * nbf + m] * s.Cv[m * s.v + b]; A[(s.off + i * s.v + a) * N + s.off + j * s.v + b] -= q; } } }
+  for (const s of sp) for (let i = 0; i < s.o; i++) for (let a = 0; a < s.v; a++) A[(s.off + i * s.v + a) * N + s.off + i * s.v + a] += s.eps[s.n + a] - s.eps[s.nc + i];
+  progress('Excited states', 0.75, 'Solving for the excited states');
+  const k = Math.min(nroots, N), sol = N <= 400 ? denseLowest(A, N, k) : davidson(A, N, k, cancelled);
+  const dip = one.D.map(Dm => { const o = new Float64Array(N); for (const s of sp) { if (!s.o) continue; const tm = matmul(s.CoT, Dm, s.o, nbf, nbf); for (let i = 0; i < s.o; i++) for (let a = 0; a < s.v; a++) { let q = 0; for (let m = 0; m < nbf; m++) q += tm[i * nbf + m] * s.Cv[m * s.v + a]; o[s.off + i * s.v + a] = q; } } return o; });
+  const states = [];
+  for (let n = 0; n < k; n++) {
+    const w = sol.w[n], x = sol.V[n]; let nrm = 0; for (let i = 0; i < N; i++) nrm += x[i] * x[i]; nrm = Math.sqrt(nrm);
+    const mu = dip.map(d => { let q = 0; for (let i = 0; i < N; i++) q += d[i] * x[i] / nrm; return q; });
+    const f = (2 / 3) * w * (mu[0] * mu[0] + mu[1] * mu[1] + mu[2] * mu[2]), trans = [];
+    for (let i = 0; i < N; i++) { const wt = (x[i] / nrm) ** 2; if (wt > 0.04) { const s = i < sp[0].ov ? sp[0] : sp[1], r = i - s.off; trans.push({ from: s.nc + Math.floor(r / s.v), to: s.n + (r % s.v), w: wt, sign: Math.sign(x[i]), spin: s === sp[0] ? 'α' : 'β', nocc: s.n }); } }
+    trans.sort((p, q) => q.w - p.w);
+    states.push({ n: n + 1, omega: w, eV: w * HARTREE_EV, nm: 1239.841984 / (w * HARTREE_EV), f, mu, trans: trans.slice(0, 5) });
+  }
+  progress('Done', 1, 'Finished'); log(`Finished in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  return { open: true, nbf, nelec, nocc: nA, noccB: nB, nvir: nbf - nA, ncore, s2, basis: basisName, enuc, energy: E, iterations: iter, orbitalEnergies: Array.from(ea), states, seconds: (Date.now() - t0) / 1000 };
 }
 
 function solveLinear(A, b, n) {   // Gaussian elimination with pivoting; null if singular

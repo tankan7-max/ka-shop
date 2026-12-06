@@ -59,6 +59,14 @@
   .appear { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 6px 0 10px; }
   #swatch { width: 150px; height: 74px; border-radius: 12px; border: 1px solid var(--line); background: #fff; flex: none; }
   #colName { font-size: 18px; }
+  .sw { display: inline-block; width: 18px; height: 18px; border-radius: 5px; border: 1px solid var(--line); vertical-align: -4px; }
+  .mixrow { display: grid; grid-template-columns: minmax(150px, 1.1fr) 2fr minmax(90px, .8fr); gap: 10px; align-items: center; margin: 4px 0; font-size: 14px; }
+  .mixrow input[type=range] { width: 100%; accent-color: var(--brand); }
+  #oxLegend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; margin: 4px 0 8px; }
+  #oxLegend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+  #oxPlot { width: 100%; height: 260px; display: block; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+  #oxSwatch { width: 150px; height: 74px; border-radius: 12px; border: 1px solid var(--line); background: #fff; flex: none; }
+  table.small td, table.small th { padding: 4px 8px; }
   pre#log { max-height: 180px; overflow: auto; background: #f1f4f3; border-radius: 8px; padding: 8px; font-size: 12px; }
 </style>
 </head>
@@ -119,7 +127,7 @@
       <div id="edMsg" class="tiny" role="status"></div>
       <p class="tiny">After an edit the shape is tidied with a simple force field, good to roughly 0.03 Å in bond lengths and a few degrees in angles. That is fine for a first look; for careful work, optimise the geometry in a proper program first (the spectrum is sensitive to geometry: a small difference in bond lengths moved one state of pyridine by 0.3 eV in my test). Editing clears the results, so press Run again.</p>
     </details>
-    <p class="tiny">The shape you give is the shape used. Please give a sensible 3D geometry that includes the hydrogen atoms (a structure from PubChem or a modelling program is fine). Only closed-shell molecules (an even number of electrons) made of H to Ar are supported.</p>
+    <p class="tiny">The shape you give is the shape used. Please give a sensible 3D geometry that includes the hydrogen atoms (a structure from PubChem or a modelling program is fine). Molecules made of H to Ar are supported; an odd number of electrons is run as an open-shell radical (unrestricted Hartree–Fock).</p>
   </section>
 
   <section class="panel" aria-labelledby="h-set">
@@ -172,10 +180,38 @@
     <p class="tiny">f is the oscillator strength: about 1 is a very strong absorption, below 0.001 is effectively dark (this includes states a flat or symmetric molecule forbids). Orbitals are numbered from the lowest; HOMO is the highest occupied one.</p>
   </section>
 
+  <section class="panel" aria-labelledby="h-ox">
+    <h2 id="h-ox">4. Oxidation and oligomerisation (thiophenes)</h2>
+    <p>Thiophenes slowly oxidise and join up into oligomers, which absorb at longer wavelengths and so tint the liquid. Here you can compute the spectra of the monomer, dimer and trimer, each neutral, as a radical cation (one electron removed) and as a dication (two removed), see how the first bright band moves, and mix small amounts of them into the neat liquid to see the colour. It shows <b>what each species looks like</b>. It does <b>not</b> simulate how fast or how much forms: the amounts are yours to choose.</p>
+    <div class="rowf">
+      <div><label for="oxFam">Compound</label><select id="oxFam"><option>3-Methoxythiophene</option><option>Thiophene</option></select></div>
+      <div><label for="oxBasis">Basis set</label><select id="oxBasis"><option value="STO-3G">STO-3G (all sizes)</option><option value="6-31G">6-31G (monomer and dimer only)</option></select></div>
+      <button type="button" class="primary" id="oxRun">Compute the ticked species</button><button type="button" id="oxCancel" hidden>Cancel</button>
+    </div>
+    <div class="tablewrap"><table id="oxGrid" class="small"><thead><tr><th>Species</th><th>Neutral</th><th>Radical cation (+1)</th><th>Dication (+2)</th></tr></thead><tbody></tbody></table></div>
+    <progress id="oxProg" max="1" value="0" hidden aria-label="Progress"></progress>
+    <div id="oxStatus" role="status" aria-live="polite" class="tiny"></div>
+    <div id="oxErr" class="panel err" role="alert" hidden></div>
+    <div id="oxOut" hidden>
+      <div class="tablewrap"><table id="oxRes" class="small"><thead><tr><th>Species</th><th>Basis fn.</th><th>⟨S²⟩</th><th>First bright band</th><th>−ε(HOMO)</th><th>Colour (pure, A = 1)</th></tr></thead><tbody></tbody></table></div>
+      <p class="tiny">⟨S²⟩ should be 0.75 for a clean radical cation; ⚠ marks values above 1.0, where the open-shell result is badly spin-contaminated and only indicative. −ε(HOMO) is Koopmans' estimate of the ionisation energy (a lower value means easier to oxidise). Neutral bands are corrected with the calibration of section 3; the radical cations and dications have no calibration, so their energies are raw.</p>
+      <canvas id="oxPlot" role="img" aria-label="Absorption spectra of the computed species"></canvas><div id="oxLegend"></div>
+    </div>
+    <div id="oxMix" hidden>
+      <h3 style="font-size:15px;margin:14px 0 6px">Mix them into the liquid</h3>
+      <p class="tiny">Tick a species and set its share of the molecules (mol%). The rest is the neutral monomer. The colour comes from adding up the absorptions (Beer–Lambert), using the line width of section 3.</p>
+      <div class="chips"><button type="button" id="oxFresh">Fresh liquid</button><button type="button" id="oxAged">Aged: traces of oligomers</button><button type="button" id="oxOxid">Aged and oxidised: radical cations</button><button type="button" id="oxDica">Strongly oxidised: dications</button></div>
+      <div id="oxMixRows"></div>
+      <div class="rowf"><div><label for="oxPath">Layer thickness</label><select id="oxPath"><option value="0.1" selected>1 mm (pipette tip)</option><option value="1">1 cm</option><option value="10">10 cm</option></select></div></div>
+      <div class="appear"><div id="oxSwatch" role="img" aria-label="Colour of the mixture"></div><div><b id="oxColName" style="font-size:18px"></b><div id="oxColText" class="tiny"></div></div></div>
+    </div>
+    <p class="tiny"><b>How far to trust this.</b> (1) The oxidised species use the shape of the neutral molecule. Real cations relax into a more quinoidal shape, which moves their low-energy bands further down. (2) Radical cations are done with unrestricted Hartree–Fock, which is badly spin-contaminated for the longer chains (see ⟨S²⟩); the dications are closed-shell and do not have this problem. (3) Only the neutral species are calibrated. On unsubstituted thiophene, bithiophene and terthiophene the calibrated STO-3G first bands came out at 233, 283 and 311 nm against measured values of about 231, 302 and 355 nm (quoted from memory): the trend is right but the red shift with chain length is underestimated by 0.3 to 0.5 eV. (4) Absolute band positions of the ions are uncertain by an unknown, probably large amount; read the pictures as "oxidised species absorb far lower in energy than the neutral ones", not as wavelengths. (5) Ionisation energies from the difference of total energies (ΔSCF) came out about 3 eV too low, so they are not shown.</p>
+  </section>
+
   <section class="panel note" aria-labelledby="h-lim">
     <h2 id="h-lim">What this is, and what it is not</h2>
     <p><b>Method.</b> Restricted Hartree–Fock for the ground state, then configuration interaction with singles (CIS, also called the Tamm–Dancoff approximation) for the singlet excited states, in a small Gaussian basis set. The whole program is written in JavaScript and checked against the PySCF package: the energies and oscillator strengths agree to about five decimal places for water, formaldehyde, ethylene, butadiene, acetone, benzene and naphthalene.</p>
-    <p><b>Accuracy.</b> This is an early, cheap method. Uncorrected, the bright bands I compared against experiment came out <b>0.5 to 1.6 eV too high</b> (too far into the ultraviolet). The default "Calibrated" mode applies a straight-line correction per basis set, fitted to 11 measured bands; that cuts the typical error to roughly <b>0.7 eV</b> (leave-one-out), and charge-transfer bands stay worse (p-nitroaniline was still about 1.3 eV off). The measured values behind the fit are literature numbers I quoted from memory (good to about 0.1 to 0.2 eV) and have not been re-checked against the papers. Use the page for the shape of the spectrum, which states are bright or dark, and comparing similar molecules, not to predict a wavelength better than about ±0.7 eV. It handles vacuum only (no solvent), one fixed geometry (no vibrations, so the line width is assumed), singlet states of closed-shell molecules, and no properly treated charge-transfer or Rydberg states.</p>
+    <p><b>Accuracy.</b> This is an early, cheap method. Uncorrected, the bright bands I compared against experiment came out <b>0.5 to 1.6 eV too high</b> (too far into the ultraviolet). The default "Calibrated" mode applies a straight-line correction per basis set, fitted to 11 measured bands; that cuts the typical error to roughly <b>0.7 eV</b> (leave-one-out), and charge-transfer bands stay worse (p-nitroaniline was still about 1.3 eV off). The measured values behind the fit are literature numbers I quoted from memory (good to about 0.1 to 0.2 eV) and have not been re-checked against the papers. Use the page for the shape of the spectrum, which states are bright or dark, and comparing similar molecules, not to predict a wavelength better than about ±0.7 eV. It handles vacuum only (no solvent), one fixed geometry (no vibrations, so the line width is assumed), singlet states of closed-shell molecules (and, less reliably, the doublet states of radicals), and no properly treated charge-transfer or Rydberg states.</p>
     <p><b>Size.</b> At most 120 basis functions (about 10 to 12 heavy atoms with 6-31G, fewer with 6-31G*). Larger jobs would run for a long time or run the browser out of memory.</p>
   </section>
 </main>
@@ -184,6 +220,7 @@
 <script src="qchem-edit.js"></script>
 <script src="qchem-colour.js"></script>
 <script src="qchem-calib.js"></script>
+<script src="qchem-species.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -278,9 +315,8 @@ function refreshInfo() {
   const formula = (() => { const c = {}; mol.atoms.forEach(a => c[a.sym] = (c[a.sym] || 0) + 1); const ord = Object.keys(c).sort((a, b) => a === 'C' ? -1 : b === 'C' ? 1 : a === 'H' ? (b === 'C' ? 1 : -1) : b === 'H' ? 1 : a.localeCompare(b)); return ord.map(k => k + (c[k] > 1 ? c[k] : '')).join(''); })();
   $('molinfo').textContent = `${mol.label ? mol.label + ': ' : ''}${formula}, ${mol.atoms.length} atoms, ${ne} electrons`;
   let msg = '', ok = true;
-  if (ne % 2) { msg = `${ne} electrons is an odd number. Only closed-shell molecules work; change the charge or the structure.`; ok = false; }
-  else if (nb > MAXBF) { msg = `${nb} basis functions with ${basis}; the limit is ${MAXBF}. Choose a smaller basis set or a smaller molecule.`; ok = false; }
-  else { const sec = 4.6 * Math.pow(nb / 72, 4); const t = sec < 3 ? 'a few seconds' : sec < 90 ? `about ${Math.round(sec / 5) * 5 || 5} seconds` : `about ${Math.round(sec / 60)} minutes`; msg = `${nb} basis functions. Estimated time: ${t} on a typical laptop (a phone can be several times slower).`; if (sec > 120) msg += ' That is long; STO-3G would be much faster.'; }
+  if (nb > MAXBF) { msg = `${nb} basis functions with ${basis}; the limit is ${MAXBF}. Choose a smaller basis set or a smaller molecule.`; ok = false; }
+  else { const sec = 4.6 * Math.pow(nb / 72, 4); const t = sec < 3 ? 'a few seconds' : sec < 90 ? `about ${Math.round(sec / 5) * 5 || 5} seconds` : `about ${Math.round(sec / 60)} minutes`; msg = `${nb} basis functions. Estimated time: ${t} on a typical laptop (a phone can be several times slower).` + (ne % 2 ? ` ${ne} electrons is an odd number, so this is an open-shell (radical) calculation with unrestricted Hartree–Fock; check the spin contamination ⟨S²⟩ in the results.` : ''); if (sec > 120) msg += ' That is long; STO-3G would be much faster.'; }
   $('runinfo').textContent = msg; $('run').disabled = !ok || !!worker;
 }
 
@@ -353,7 +389,7 @@ $('run').onclick = () => {
     else if (m.type === 'result') { stop(); result = m.result; $('stage').textContent = `Finished in ${result.seconds.toFixed(1)} s.`; showResult(); }
     else if (m.type === 'error') { stop(); showErr(m.message); } };
   w.onerror = ev => { stop(); showErr('The calculation stopped unexpectedly' + (ev.message ? ': ' + ev.message : '. It may have run out of memory; try a smaller basis set.')); };
-  w.postMessage({ type: 'run', atoms: mol.atoms, charge: +$('charge').value || 0, basis: $('basis').value, nroots: Math.max(1, Math.min(40, +$('nroots').value || 10)), maxBasis: MAXBF });
+  w.postMessage({ type: 'run', atoms: mol.atoms, charge: +$('charge').value || 0, basis: $('basis').value, nroots: Math.max(1, Math.min(40, +$('nroots').value || 10)), maxBasis: MAXBF, frozenCore: true });
 };
 function stop() { if (worker) worker.terminate(); worker = null; $('cancel').hidden = true; $('prog').hidden = true; refreshInfo(); }
 $('cancel').onclick = () => { stop(); $('stage').textContent = 'Cancelled.'; };
@@ -364,24 +400,24 @@ function orbName(i, nocc) { const d = i - (nocc - 1); return d === 0 ? 'HOMO' : 
 function corrFor() { return typeof QCHEM_CALIB !== 'undefined' ? QCHEM_CALIB[result.basis] : undefined; }
 function shifted() {   // the states with the chosen energy correction applied (the oscillator strengths are left as computed)
   const mode = $('corrMode').value, c = corrFor(), sh = +$('shift').value;
-  return result.states.map(s => { const e = Math.max(0.05, mode === 'cal' && c ? c.a * s.eV + c.b : mode === 'manual' ? s.eV + sh : s.eV); return { ...s, E: e, lam: 1239.841984 / e }; });
+  return result.states.map(s => { const e = Math.max(0.05, mode === 'cal' && c && !result.open ? c.a * s.eV + c.b : mode === 'manual' ? s.eV + sh : s.eV); return { ...s, E: e, lam: 1239.841984 / e }; });
 }
 function corrNote() {
   const mode = $('corrMode').value, c = corrFor(); $('shiftWrap').hidden = mode !== 'manual';
   if (mode === 'raw') return 'No correction: these are exactly the energies the program computed. For the molecules I compared with experiment they come out 0.5 to 1.6 eV too high.';
   if (mode === 'manual') return 'Manual shift: you add a constant to every computed energy. It is a guess you make, not something the program knows.';
-  if (!c) return 'No calibration is available for this basis set; showing raw energies.';
+  if (!c || result.open) return result.open ? 'Open-shell (radical) result: there is no calibration for these, so the raw computed energies are shown.' : 'No calibration is available for this basis set; showing raw energies.';
   return `Calibrated: each computed energy E is replaced by ${c.a.toFixed(3)} × E ${c.b < 0 ? '−' : '+'} ${Math.abs(c.b).toFixed(3)} eV, a straight line fitted to ${c.n} measured absorption maxima of small organic molecules (${r2(c.rawRms)} eV RMS error before, ${r2(c.rms)} eV after; leave-one-out ${r2(c.loo)} eV, which is the honest estimate for a new molecule). Expect an error of roughly ±${r2(c.loo)} eV, larger for charge-transfer bands (the worst case, ${c.worst.l}, was off by ${c.worst.e > 0 ? '+' : ''}${c.worst.e} eV even when left out of the fit). Only bands like those in the fit set are covered: small closed-shell organic molecules, valence π→π* and n→π* bands.`;
 }
 const r2 = v => v.toFixed(2);
 function showResult() {
   $('results').hidden = false; const r = result;
-  $('summary').textContent = `${mol.label || 'Molecule'} · ${r.basis} · ${r.nbf} basis functions · HF energy ${r.energy.toFixed(6)} Eh (${r.iterations} iterations) · computed in ${r.seconds.toFixed(1)} s`;
+  $('summary').textContent = `${mol.label || 'Molecule'} · ${r.basis} · ${r.nbf} basis functions · ${r.open ? 'UHF energy' : 'HF energy'} ${r.energy.toFixed(6)} Eh (${r.iterations} iterations)${r.open ? ` · ⟨S²⟩ = ${r.s2.toFixed(2)} (0.75 for a clean doublet${r.s2 > 1 ? '; this is badly spin-contaminated, treat the states as indicative only' : ''})` : ''} · computed in ${r.seconds.toFixed(1)} s`;
   fillTable(); drawPlot(); $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 function fillTable() {
   const tb = $('states').tBodies[0]; tb.textContent = ''; const st = shifted();
-  st.forEach(s => { const tr = tb.insertRow(); [s.n, s.E.toFixed(3), s.eV.toFixed(3), s.lam.toFixed(1), s.f < 1e-4 ? (s.f < 1e-8 ? '0' : s.f.toExponential(1)) : s.f.toFixed(4), s.trans.slice(0, 3).map(t => `${orbName(t.from, result.nocc)}→${orbName(t.to, result.nocc)} (${Math.round(t.w * 100)}%)`).join(', ')].forEach(v => { tr.insertCell().textContent = v; }); });
+  st.forEach(s => { const tr = tb.insertRow(); [s.n, s.E.toFixed(3), s.eV.toFixed(3), s.lam.toFixed(1), s.f < 1e-4 ? (s.f < 1e-8 ? '0' : s.f.toExponential(1)) : s.f.toFixed(4), s.trans.slice(0, 3).map(t => `${t.spin ? t.spin + ' ' : ''}${orbName(t.from, t.nocc || result.nocc)}→${orbName(t.to, t.nocc || result.nocc)} (${Math.round(t.w * 100)}%)`).join(', ')].forEach(v => { tr.insertCell().textContent = v; }); });
 }
 function spectrum(axisVals, forceGauss) {   // epsilon (M^-1 cm^-1) at each wavelength in nm
   const st = shifted(), fw = +$('fwhm').value, lor = !forceGauss && $('shape').value === 'l';
@@ -442,5 +478,6 @@ if (location.protocol === 'file:') { $('fileWarn').hidden = false; }
 drawMol();
 window.__qc = { get result() { return result; }, get mol() { return mol; } };
 </script>
+<script src="quantum-ox.js"></script>
 </body>
 </html>
