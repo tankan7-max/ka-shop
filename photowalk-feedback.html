@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Profile Photo Walk — feedback</title>
+<meta name="theme-color" content="#228174">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<style>
+  :root { --ink: #1d2327; --muted: #5a666b; --line: #dfe5e4; --brand: #228174; --brand-dark: #1a6a60; --brand-soft: #e3f4f1; --danger: #b3261e; --bg: #f4f7f6; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  button, input, textarea { font: inherit; color: inherit; }
+  main { max-width: 560px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { margin: 6px 0 4px; font-size: clamp(24px, 6.5vw, 30px); line-height: 1.15; }
+  .lead { margin: 0 0 14px; color: var(--muted); }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin: 12px 0; }
+  fieldset { border: 0; margin: 0; padding: 0; }
+  legend { font-weight: 700; font-size: 16.5px; padding: 0; margin-bottom: 10px; }
+  .opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .opts input { position: absolute; opacity: 0; pointer-events: none; }
+  .opts label { display: grid; place-items: center; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; font-weight: 600; }
+  .opts input:checked + label { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .opts input:focus-visible + label { outline: 3px solid var(--brand); outline-offset: 2px; }
+  textarea, input[type=text] { display: block; width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 16px; background: #fff; }
+  textarea { min-height: 100px; }
+  input[type=text] { height: 46px; }
+  .fine { color: var(--muted); font-size: 14px; margin: 6px 0 0; }
+  button.primary { width: 100%; min-height: 50px; margin-top: 6px; border: 0; border-radius: 12px; background: var(--brand); color: #fff; font-weight: 700; font-size: 16px; cursor: pointer; }
+  button.primary:disabled { opacity: .5; }
+  .err { color: var(--danger); font-size: 14.5px; }
+</style>
+</head>
+<body>
+<main>
+  <form id="f" novalidate>
+    <h1>How was the walk?</h1>
+    <p class="lead">Three quick questions. Takes under a minute.</p>
+
+    <div class="card"><fieldset>
+      <legend>Did you get at least one photo you'll use on your profile?</legend>
+      <div class="opts" data-name="got">
+        <input type="radio" name="got" id="g1" value="Yes"><label for="g1">Yes</label>
+        <input type="radio" name="got" id="g2" value="Maybe"><label for="g2">Maybe</label>
+        <input type="radio" name="got" id="g3" value="No"><label for="g3">No</label>
+      </div>
+    </fieldset></div>
+
+    <div class="card">
+      <label for="improve"><b>What should be different next time?</b></label>
+      <textarea id="improve" maxlength="2000" placeholder="Spots, timing, pairing, anything"></textarea>
+    </div>
+
+    <div class="card"><fieldset>
+      <legend>Would you come again or bring a friend?</legend>
+      <div class="opts">
+        <input type="radio" name="again" id="a1" value="Yes"><label for="a1">Yes</label>
+        <input type="radio" name="again" id="a2" value="Maybe"><label for="a2">Maybe</label>
+        <input type="radio" name="again" id="a3" value="No"><label for="a3">No</label>
+      </div>
+    </fieldset></div>
+
+    <div class="card">
+      <label for="tg"><b>Telegram handle</b> <span class="fine">(optional, helps us send your refund)</span></label>
+      <input type="text" id="tg" placeholder="@yourhandle" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="33" style="margin-top:6px">
+    </div>
+
+    <p class="err" id="err" hidden></p>
+    <button class="primary" id="send" type="submit">Send feedback</button>
+  </form>
+
+  <div class="card" id="thanks" hidden>
+    <h1>Thank you!</h1>
+    <p>Grab your $4 refund before you head off, and good luck out there.</p>
+  </div>
+</main>
+<script>
+const EVENT = new URLSearchParams(location.search).get('event') || 'tiong-bahru-2026-12-20';
+let CFG = { url: 'https://vwokjpnlduzdomsnmqls.supabase.co', key: 'sb_publishable_YaixgZMjAuUvRR0673fZpQ_yTxgygQG' };
+const $ = id => document.getElementById(id);
+fetch('products.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+  const s = j && j.shop; if (s && s.supabase_url && s.supabase_key) CFG = { url: s.supabase_url.replace(/\/+$/, ''), key: s.supabase_key };
+}).catch(() => {});
+const err = m => { $('err').textContent = m; $('err').hidden = !m; };
+$('f').onsubmit = async e => {
+  e.preventDefault();
+  const got = document.querySelector('input[name=got]:checked'), again = document.querySelector('input[name=again]:checked');
+  if (!got || !again) return err('Pick an answer for both Yes / Maybe / No questions.');
+  err(''); $('send').disabled = true; $('send').textContent = 'Sending…';
+  try {
+    const res = await fetch(`${CFG.url}/rest/v1/rpc/photowalk_feedback`, { method: 'POST',
+      headers: { apikey: CFG.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_event: EVENT, p_got_photo: got.value, p_improve: $('improve').value, p_come_again: again.value, p_telegram: $('tg').value }) });
+    const r = res.ok ? await res.json() : { ok: false };
+    if (!r.ok) throw 0;
+    $('f').hidden = true; $('thanks').hidden = false;
+  } catch {
+    $('send').disabled = false; $('send').textContent = 'Send feedback';
+    err('Couldn\'t send that. Check your connection and try again.');
+  }
+};
+</script>
+</body>
+</html>
