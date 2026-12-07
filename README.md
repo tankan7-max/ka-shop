@@ -208,6 +208,7 @@ python sync-products.py
   - When a customer presses Checkout their snacks are set aside while they
     pay (30 minutes), so two customers cannot both get the last pack. If
     they never send the order, the snacks go back on sale by themselves.
+  - **Phone notification**: run `supabase-order-notify.sql` once (already applied to the live database). When a customer presses send, a database trigger pushes the reference, total, items and whether they ticked "I've paid" to a private topic on ntfy.sh (no address or phone number). Install the ntfy app and subscribe to the topic; read its name with `select decrypted_secret from vault.decrypted_secrets where name = 'ntfy_topic';`. The topic name is the only secret, so keep it private and do not commit it. The notification fires when an order becomes *sent*, and again if the customer ticks paid afterwards. If ntfy is unreachable the order still goes through.
   - A sent order appears under *Orders waiting for you* and stays set
     aside until you press **Paid — take off stock** or **Release**.
   - The key in `products.json` is the public "publishable" key and is safe
