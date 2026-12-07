@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Photo Walk — owner</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2f3437">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<style>
+  :root { --ink: #1d2327; --muted: #5d6468; --line: #e0e2e3; --brand: #2f3437; --brand-dark: #1a1d1f; --soft: #eceeef; --bg: #f5f5f4;
+          --danger: #b3261e; --ok: #1f7a4d; --warn: #8a5a00; --radius: 14px; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font: 15.5px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 6px 12px; min-height: 38px; }
+  button.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 700; }
+  button.primary:hover { background: var(--brand-dark); }
+  button.danger { color: var(--danger); border-color: #efc9c6; }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  a { color: var(--brand); }
+  header { background: var(--brand); color: #fff; padding: 14px 16px; padding-top: calc(14px + env(safe-area-inset-top, 0px)); }
+  header h1 { margin: 0; font-size: 19px; }
+  header p { margin: 2px 0 0; font-size: 13.5px; opacity: .8; }
+  header a { color: #fff; }
+  main { max-width: 980px; margin: 0 auto; padding: 14px 14px 60px; }
+  .panel { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin: 0 0 12px; }
+  #signin { max-width: 380px; margin: 30px auto; display: grid; gap: 10px; }
+  #signin label, dialog label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
+  input, select, textarea { height: 42px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 16px; width: 100%; }
+  textarea { height: auto; min-height: 80px; padding: 8px 10px; }
+  .error { color: var(--danger); margin: 0; font-size: 14px; min-height: 1em; }
+  body.locked .app { display: none; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .bar .spacer { flex: 1; }
+  .bar select { width: auto; max-width: 100%; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 12px 0; }
+  .stat { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
+  .stat small { display: block; color: var(--muted); font-size: 12.5px; }
+  .stat b { font-size: 18px; }
+  .tabs { display: flex; gap: 6px; margin: 4px 0 10px; }
+  .tabs button[aria-selected="true"] { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 700; }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+  .tools input[type=search] { flex: 1 1 180px; width: auto; }
+  .list { display: grid; gap: 8px; }
+  .row { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: start; }
+  .row .who b { font-size: 16px; }
+  .row .meta { color: var(--muted); font-size: 13.5px; }
+  .row .acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; }
+  .row .acts select { width: auto; height: 38px; font-size: 14px; }
+  .row .note { grid-column: 1 / -1; font-size: 14px; background: var(--soft); border-radius: 8px; padding: 6px 10px; white-space: pre-wrap; }
+  .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; vertical-align: 2px; }
+  .pill.pending { background: #fff3d6; color: var(--warn); } .pill.confirmed { background: #dcf2e6; color: var(--ok); }
+  .pill.refunded { background: var(--soft); color: var(--muted); } .pill.cancelled { background: #fbe3e1; color: var(--danger); }
+  .pill.Yes { background: #dcf2e6; color: var(--ok); } .pill.Maybe { background: #fff3d6; color: var(--warn); } .pill.No { background: #fbe3e1; color: var(--danger); }
+  .empty { color: var(--muted); text-align: center; padding: 30px 10px; }
+  #status { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--brand-dark); color: #fff;
+            padding: 8px 14px; border-radius: 10px; font-size: 14px; max-width: calc(100vw - 24px); opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #status.on { opacity: 1; }
+  dialog { border: 0; border-radius: 16px; padding: 18px 20px; width: min(520px, calc(100vw - 20px)); max-height: calc(100dvh - 20px); box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+  dialog::backdrop { background: rgba(20,22,24,.5); }
+  dialog h2 { margin: 0 0 10px; font-size: 19px; }
+  dialog form { display: grid; gap: 10px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .check { display: flex !important; align-items: center; gap: 8px; font-weight: 600; }
+  .check input { width: 20px; height: 20px; accent-color: var(--brand); }
+  .dialog-btns { display: flex; gap: 8px; margin-top: 6px; }
+  .dialog-btns .spacer { flex: 1; }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr; } .row .acts { justify-content: flex-start; } .three { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body class="locked">
+<header>
+  <h1>Profile Photo Walk — owner</h1>
+  <p>Sign-ups, payments and feedback. <a href="./photowalk.html">Sign-up page</a> · <a href="./photowalk-feedback.html">Feedback page</a></p>
+</header>
+<main>
+  <form id="signin" class="panel" hidden>
+    <b>Sign in</b>
+    <span class="meta" style="color:var(--muted);font-size:14px">Same owner login as the shop pages.</span>
+    <label>Email<input id="signin-email" type="email" autocomplete="username" required></label>
+    <label>Password<input id="signin-password" type="password" autocomplete="current-password" required></label>
+    <p id="signin-error" class="error" role="alert"></p>
+    <button class="primary" type="submit">Sign in</button>
+  </form>
+
+  <div class="app">
+    <div class="panel bar">
+      <label for="event" style="font-weight:700">Walk</label>
+      <select id="event"></select>
+      <button id="event-edit" type="button">Edit walk</button>
+      <button id="event-add" type="button">New walk</button>
+      <span class="spacer"></span>
+      <span style="font-size:13.5px;color:var(--muted)"><span id="who"></span></span>
+      <button id="signout" type="button">Sign out</button>
+    </div>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-s" aria-selected="true" type="button">Sign-ups</button>
+      <button role="tab" id="tab-f" aria-selected="false" type="button">Feedback</button>
+    </div>
+
+    <section id="pane-s">
+      <div class="tools">
+        <input type="search" id="q" placeholder="Search name, @handle, PayNow ref">
+        <select id="filter" style="width:auto">
+          <option value="all">All statuses</option><option value="pending">Pending</option><option value="confirmed">Confirmed</option>
+          <option value="refunded">Refunded</option><option value="cancelled">Cancelled</option>
+        </select>
+        <button id="s-add" type="button">Add sign-up</button>
+        <button id="copy-handles" type="button">Copy @handles</button>
+        <button id="s-csv" type="button">CSV</button>
+        <button id="s-wipe" class="danger" type="button">Delete all for this walk</button>
+      </div>
+      <div class="list" id="s-list"></div>
+    </section>
+
+    <section id="pane-f" hidden>
+      <div class="tools">
+        <button id="f-csv" type="button">CSV</button>
+        <button id="f-wipe" class="danger" type="button">Delete all feedback for this walk</button>
+      </div>
+      <div class="list" id="f-list"></div>
+    </section>
+  </div>
+</main>
+<div id="status" role="status" aria-live="polite"></div>
+
+<dialog id="s-dlg"><form method="dialog" id="s-form">
+  <h2 id="s-title">Sign-up</h2>
+  <div class="two">
+    <label>Name<input id="s-name" maxlength="80" required></label>
+    <label>Telegram<input id="s-tg" maxlength="33" autocapitalize="off" spellcheck="false" required></label>
+  </div>
+  <div class="three">
+    <label>Age<input id="s-age" type="number" min="18" max="99" required></label>
+    <label>Gender<select id="s-gender"><option>Male</option><option>Female</option><option>Non-binary</option><option>Prefer not to say</option></select></label>
+    <label>Status<select id="s-status"><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="refunded">Refunded</option><option value="cancelled">Cancelled</option></select></label>
+  </div>
+  <label>PayNow reference<input id="s-ref" maxlength="60" required></label>
+  <label>Notes <span style="font-weight:400;color:var(--muted)">(only you see these)</span><textarea id="s-notes" maxlength="500"></textarea></label>
+  <p class="error" id="s-err"></p>
+  <div class="dialog-btns">
+    <button type="button" class="danger" id="s-del">Delete</button>
+    <span class="spacer"></span>
+    <button type="button" id="s-cancel">Cancel</button>
+    <button type="submit" class="primary">Save</button>
+  </div>
+</form></dialog>
+
+<dialog id="f-dlg"><form method="dialog" id="f-form">
+  <h2>Feedback</h2>
+  <div class="two">
+    <label>Got a usable photo?<select id="f-got"><option>Yes</option><option>Maybe</option><option>No</option></select></label>
+    <label>Come again?<select id="f-again"><option>Yes</option><option>Maybe</option><option>No</option></select></label>
+  </div>
+  <label>What should be different<textarea id="f-improve" maxlength="2000"></textarea></label>
+  <label>Telegram<input id="f-tg" maxlength="33" autocapitalize="off" spellcheck="false"></label>
+  <p class="error" id="f-err"></p>
+  <div class="dialog-btns">
+    <button type="button" class="danger" id="f-del">Delete</button>
+    <span class="spacer"></span>
+    <button type="button" id="f-cancel">Cancel</button>
+    <button type="submit" class="primary">Save</button>
+  </div>
+</form></dialog>
+
+<dialog id="e-dlg"><form method="dialog" id="e-form">
+  <h2 id="e-title">Walk</h2>
+  <label>ID <span style="font-weight:400;color:var(--muted)">(in the link: photowalk.html?event=…)</span><input id="e-id" pattern="[a-z0-9][a-z0-9-]{0,79}" required></label>
+  <label>Title<input id="e-name" required></label>
+  <label>Starts (Singapore time)<input id="e-start" type="datetime-local" required></label>
+  <label>Meeting point<input id="e-meet"></label>
+  <div class="three">
+    <label>Spots<input id="e-cap" type="number" min="1" max="100" required></label>
+    <label>Fee S$<input id="e-fee" type="number" min="0" step="0.5" required></label>
+    <label>Refund S$<input id="e-refund" type="number" min="0" step="0.5" required></label>
+  </div>
+  <label class="check"><input type="checkbox" id="e-open"> Taking sign-ups</label>
+  <p class="error" id="e-err"></p>
+  <div class="dialog-btns">
+    <button type="button" class="danger" id="e-del">Delete walk</button>
+    <span class="spacer"></span>
+    <button type="button" id="e-cancel">Cancel</button>
+    <button type="submit" class="primary">Save</button>
+  </div>
+</form></dialog>
+
+<script>
+const SESSION_KEY = 'virtual-snack-shop-owner-session';   // the same owner login as the shop pages
+let DB_URL = 'https://vwokjpnlduzdomsnmqls.supabase.co', DB_KEY = 'sb_publishable_YaixgZMjAuUvRR0673fZpQ_yTxgygQG';
+const $ = id => document.getElementById(id);
+let session = null, events = [], ev = null, signups = [], feedback = [], editing = null;
+const money = n => 'S$' + Number(n || 0).toFixed(2).replace(/\.00$/, '');
+const when = iso => new Date(iso).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Singapore' });
+let sayTimer; function say(t) { const s = $('status'); s.textContent = t; s.classList.add('on'); clearTimeout(sayTimer); sayTimer = setTimeout(() => s.classList.remove('on'), 2600); }
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
+
+// --- Owner login (Supabase Auth); the database itself refuses anyone not in "admins" ---
+function keepSession(s) { session = s; try { s ? localStorage.setItem(SESSION_KEY, JSON.stringify(s)) : localStorage.removeItem(SESSION_KEY); } catch {} }
+async function authCall(grant, body) {
+  const res = await fetch(`${DB_URL}/auth/v1/token?grant_type=${grant}`, { method: 'POST', headers: { apikey: DB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok || !d.access_token) throw new Error(d.msg || d.error_description || d.message || 'Sign-in failed.');
+  keepSession({ access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Date.now() + (d.expires_in || 3600) * 1000, email: (d.user && d.user.email) || '' });
+}
+async function token() {
+  if (!session) throw new Error('Please sign in.');
+  if (session.expires_at - Date.now() < 60000) { try { await authCall('refresh_token', { refresh_token: session.refresh_token }); } catch { showSignIn('Please sign in again.'); throw new Error('Please sign in again.'); } }
+  return session.access_token;
+}
+async function api(path, { method = 'GET', body, prefer } = {}) {
+  const t = await token();
+  const res = await fetch(`${DB_URL}/rest/v1/${path}`, { method, headers: { apikey: DB_KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json', ...(prefer ? { Prefer: prefer } : {}) },
+                                                         body: body === undefined ? undefined : JSON.stringify(body) });
+  if (res.status === 401) { showSignIn('Please sign in again.'); throw new Error('Please sign in again.'); }
+  const text = await res.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch {}
+  if (!res.ok) throw new Error((data && (data.message || data.msg)) || 'HTTP ' + res.status);
+  return data;
+}
+function showSignIn(msg = '') { keepSession(null); document.body.classList.add('locked'); $('signin').hidden = false; $('signin-error').textContent = msg; }
+$('signin').onsubmit = async e => {
+  e.preventDefault(); const b = $('signin').querySelector('button'); b.disabled = true; $('signin-error').textContent = '';
+  try { await authCall('password', { email: $('signin-email').value.trim(), password: $('signin-password').value }); $('signin-password').value = ''; await start(); }
+  catch (err) { showSignIn(err.message); }
+  b.disabled = false;
+};
+$('signout').onclick = async () => {
+  try { await fetch(`${DB_URL}/auth/v1/logout`, { method: 'POST', headers: { apikey: DB_KEY, Authorization: 'Bearer ' + session.access_token } }); } catch {}
+  signups = []; feedback = []; $('s-list').textContent = ''; $('f-list').textContent = ''; showSignIn();
+};
+
+async function start() {
+  const mine = await api('admins?select=user_id');
+  if (!mine || !mine.length) { showSignIn('This login works, but it is not the owner account.'); return; }
+  document.body.classList.remove('locked'); $('signin').hidden = true; $('who').textContent = session.email;
+  await loadEvents();
+}
+
+// --- Walks ---
+async function loadEvents(keep) {
+  events = await api('photowalk_events?select=*&order=starts_at.desc');
+  const sel = $('event'); sel.textContent = '';
+  events.forEach(e => sel.append(el('option', { value: e.id, textContent: `${e.title} · ${when(e.starts_at)}` })));
+  const want = keep || new URLSearchParams(location.search).get('event');
+  if (want && events.some(e => e.id === want)) sel.value = want;
+  await loadEvent();
+}
+async function loadEvent() {
+  ev = events.find(e => e.id === $('event').value) || null;
+  if (!ev) { signups = []; feedback = []; render(); return; }
+  const id = encodeURIComponent(ev.id);
+  [signups, feedback] = await Promise.all([
+    api(`photowalk_signups?select=*&event_id=eq.${id}&order=created_at.asc`),
+    api(`photowalk_feedback?select=*&event_id=eq.${id}&order=created_at.desc`)]);
+  render();
+}
+$('event').onchange = () => loadEvent().catch(e => say(e.message));
+
+function render() {
+  const st = $('stats'); st.textContent = '';
+  const count = s => signups.filter(r => r.status === s).length;
+  const active = signups.filter(r => r.status !== 'cancelled').length;
+  if (ev) {
+    const fee = +ev.fee_sgd, refund = +ev.refund_sgd;
+    const taken = (count('pending') + count('confirmed') + count('refunded')) * fee - count('refunded') * refund;
+    [['Spots left', `${Math.max(ev.capacity - active, 0)} of ${ev.capacity}`], ['Pending', count('pending')], ['Confirmed', count('confirmed')],
+     ['Refunded', count('refunded')], ['Kept so far', money(taken)], ['Feedback', feedback.length],
+     ['Usable photo', feedback.length ? Math.round(100 * feedback.filter(f => f.got_photo === 'Yes').length / feedback.length) + '%' : '—']]
+      .forEach(([k, v]) => st.append(el('div', { className: 'stat' }, el('small', { textContent: k }), el('b', { textContent: v }))));
+  }
+  // sign-ups
+  const q = $('q').value.trim().toLowerCase(), f = $('filter').value, sl = $('s-list'); sl.textContent = '';
+  const shown = signups.filter(r => (f === 'all' || r.status === f) && (!q || [r.name, r.telegram, r.paynow_ref].join(' ').toLowerCase().includes(q)));
+  if (!shown.length) sl.append(el('p', { className: 'empty', textContent: ev ? (signups.length ? 'No sign-ups match.' : 'No sign-ups yet.') : 'Add a walk to start.' }));
+  shown.forEach((r, i) => {
+    const status = el('select', { title: 'Status' });
+    ['pending', 'confirmed', 'refunded', 'cancelled'].forEach(s => status.append(el('option', { value: s, textContent: s[0].toUpperCase() + s.slice(1), selected: r.status === s })));
+    status.onchange = () => patchSignup(r, { status: status.value });
+    const row = el('div', { className: 'row' },
+      el('div', {},
+        el('div', { className: 'who' }, el('b', { textContent: `${signups.indexOf(r) + 1}. ${r.name} ` }), el('span', { className: 'pill ' + r.status, textContent: r.status })),
+        el('div', { className: 'meta' }, el('a', { href: 'https://t.me/' + r.telegram, target: '_blank', rel: 'noopener', textContent: '@' + r.telegram }),
+          ` · ${r.age} · ${r.gender} · PayNow ref ${r.paynow_ref} · ${when(r.created_at)}`)),
+      el('div', { className: 'acts' }, status, el('button', { type: 'button', textContent: 'Edit', onclick: () => openSignup(r) })),
+      r.notes ? el('div', { className: 'note', textContent: r.notes }) : null);
+    sl.append(row);
+  });
+  // feedback
+  const fl = $('f-list'); fl.textContent = '';
+  if (!feedback.length) fl.append(el('p', { className: 'empty', textContent: 'No feedback yet.' }));
+  feedback.forEach(r => fl.append(el('div', { className: 'row' },
+    el('div', {},
+      el('div', { className: 'who' }, 'Usable photo ', el('span', { className: 'pill ' + r.got_photo, textContent: r.got_photo }), '  Come again ', el('span', { className: 'pill ' + r.come_again, textContent: r.come_again })),
+      el('div', { className: 'meta', textContent: (r.telegram ? '@' + r.telegram + ' · ' : '') + when(r.created_at) })),
+    el('div', { className: 'acts' }, el('button', { type: 'button', textContent: 'Edit', onclick: () => openFeedback(r) })),
+    r.improve ? el('div', { className: 'note', textContent: r.improve }) : null)));
+  ['s-add', 'copy-handles', 's-csv', 's-wipe', 'f-csv', 'f-wipe', 'event-edit'].forEach(id => $(id).disabled = !ev);
+}
+$('q').oninput = render; $('filter').onchange = render;
+
+// --- Tabs ---
+function tab(which) { $('tab-s').setAttribute('aria-selected', which === 's'); $('tab-f').setAttribute('aria-selected', which === 'f'); $('pane-s').hidden = which !== 's'; $('pane-f').hidden = which !== 'f'; }
+$('tab-s').onclick = () => tab('s'); $('tab-f').onclick = () => tab('f');
+
+// --- Sign-ups: edit, add, delete ---
+const cleanTg = v => v.trim().replace(/^@/, '');
+async function patchSignup(r, change) {
+  try { const [row] = await api(`photowalk_signups?id=eq.${r.id}`, { method: 'PATCH', body: change, prefer: 'return=representation' });
+        Object.assign(r, row); render(); say('Saved.'); }
+  catch (e) { say('Not saved: ' + e.message); render(); }
+}
+function openSignup(r) {
+  editing = r; $('s-title').textContent = r ? 'Edit sign-up' : 'Add sign-up'; $('s-del').hidden = !r; $('s-err').textContent = '';
+  $('s-name').value = r ? r.name : ''; $('s-tg').value = r ? r.telegram : ''; $('s-age').value = r ? r.age : '';
+  $('s-gender').value = r ? r.gender : 'Male'; $('s-status').value = r ? r.status : 'confirmed'; $('s-ref').value = r ? r.paynow_ref : ''; $('s-notes').value = r ? r.notes : '';
+  $('s-dlg').showModal();
+}
+$('s-add').onclick = () => openSignup(null);
+$('s-cancel').onclick = () => $('s-dlg').close();
+$('s-form').onsubmit = async e => {
+  e.preventDefault();
+  const body = { name: $('s-name').value.trim(), telegram: cleanTg($('s-tg').value), age: parseInt($('s-age').value, 10), gender: $('s-gender').value,
+                 status: $('s-status').value, paynow_ref: $('s-ref').value.trim(), notes: $('s-notes').value.trim() };
+  if (!/^[A-Za-z0-9_]{5,32}$/.test(body.telegram)) return $('s-err').textContent = 'Telegram handle: 5–32 letters, numbers or underscores.';
+  if (!(body.age >= 18 && body.age <= 99)) return $('s-err').textContent = 'Age must be 18–99.';
+  if (body.paynow_ref.length < 3) return $('s-err').textContent = 'PayNow reference needs at least 3 characters (write "cash" if paid in person).';
+  try {
+    if (editing) { const [row] = await api(`photowalk_signups?id=eq.${editing.id}`, { method: 'PATCH', body, prefer: 'return=representation' }); Object.assign(editing, row); }
+    else { const [row] = await api('photowalk_signups', { method: 'POST', body: { ...body, event_id: ev.id, consent: true }, prefer: 'return=representation' }); signups.push(row); }
+    $('s-dlg').close(); render(); say('Saved.');
+  } catch (err) { $('s-err').textContent = /duplicate|unique/i.test(err.message) ? 'That Telegram handle is already signed up for this walk.' : err.message; }
+};
+$('s-del').onclick = async () => {
+  if (!editing || !confirm(`Delete ${editing.name} (@${editing.telegram})? This can't be undone.`)) return;
+  try { await api(`photowalk_signups?id=eq.${editing.id}`, { method: 'DELETE' }); signups = signups.filter(r => r !== editing); $('s-dlg').close(); render(); say('Deleted.'); }
+  catch (e) { $('s-err').textContent = e.message; }
+};
+$('copy-handles').onclick = () => {
+  const list = signups.filter(r => r.status === 'confirmed' || r.status === 'pending').map(r => '@' + r.telegram).join(' ');
+  navigator.clipboard?.writeText(list).then(() => say('Copied ' + list.split(' ').filter(Boolean).length + ' handles.'), () => say(list));
+};
+$('s-wipe').onclick = async () => {
+  if (!signups.length) return say('Nothing to delete.');
+  if (prompt(`This deletes all ${signups.length} sign-ups for "${ev.title}", as promised to participants after the walk. Type DELETE to confirm.`) !== 'DELETE') return;
+  try { await api(`photowalk_signups?event_id=eq.${encodeURIComponent(ev.id)}`, { method: 'DELETE' }); signups = []; render(); say('All sign-ups deleted.'); }
+  catch (e) { say(e.message); }
+};
+
+// --- Feedback: edit, delete ---
+function openFeedback(r) {
+  editing = r; $('f-err').textContent = ''; $('f-got').value = r.got_photo; $('f-again').value = r.come_again; $('f-improve').value = r.improve; $('f-tg').value = r.telegram;
+  $('f-dlg').showModal();
+}
+$('f-cancel').onclick = () => $('f-dlg').close();
+$('f-form').onsubmit = async e => {
+  e.preventDefault();
+  try { const [row] = await api(`photowalk_feedback?id=eq.${editing.id}`, { method: 'PATCH', prefer: 'return=representation',
+          body: { got_photo: $('f-got').value, come_again: $('f-again').value, improve: $('f-improve').value.trim(), telegram: cleanTg($('f-tg').value) } });
+        Object.assign(editing, row); $('f-dlg').close(); render(); say('Saved.'); }
+  catch (err) { $('f-err').textContent = err.message; }
+};
+$('f-del').onclick = async () => {
+  if (!confirm('Delete this feedback?')) return;
+  try { await api(`photowalk_feedback?id=eq.${editing.id}`, { method: 'DELETE' }); feedback = feedback.filter(r => r !== editing); $('f-dlg').close(); render(); say('Deleted.'); }
+  catch (e) { $('f-err').textContent = e.message; }
+};
+$('f-wipe').onclick = async () => {
+  if (!feedback.length) return say('Nothing to delete.');
+  if (!confirm(`Delete all ${feedback.length} feedback answers for "${ev.title}"?`)) return;
+  try { await api(`photowalk_feedback?event_id=eq.${encodeURIComponent(ev.id)}`, { method: 'DELETE' }); feedback = []; render(); say('Feedback deleted.'); }
+  catch (e) { say(e.message); }
+};
+
+// --- Walk settings ---
+const toLocal = iso => { const d = new Date(new Date(iso).getTime() + 8 * 3600e3); return d.toISOString().slice(0, 16); };
+let editingEvent = null;
+function openEvent(e) {
+  editingEvent = e; $('e-title').textContent = e ? 'Edit walk' : 'New walk'; $('e-del').hidden = !e; $('e-err').textContent = '';
+  $('e-id').value = e ? e.id : ''; $('e-id').readOnly = !!e;
+  $('e-name').value = e ? e.title : 'Profile Photo Walk'; $('e-start').value = e ? toLocal(e.starts_at) : '';
+  $('e-meet').value = e ? e.meet_point : ''; $('e-cap').value = e ? e.capacity : 8; $('e-fee').value = e ? +e.fee_sgd : 5; $('e-refund').value = e ? +e.refund_sgd : 4;
+  $('e-open').checked = e ? e.open : true; $('e-dlg').showModal();
+}
+$('event-edit').onclick = () => openEvent(ev); $('event-add').onclick = () => openEvent(null);
+$('e-cancel').onclick = () => $('e-dlg').close();
+$('e-form').onsubmit = async e => {
+  e.preventDefault();
+  const body = { title: $('e-name').value.trim(), starts_at: $('e-start').value + ':00+08:00', meet_point: $('e-meet').value.trim(),
+                 capacity: parseInt($('e-cap').value, 10), fee_sgd: +$('e-fee').value, refund_sgd: +$('e-refund').value, open: $('e-open').checked };
+  try {
+    if (editingEvent) await api(`photowalk_events?id=eq.${encodeURIComponent(editingEvent.id)}`, { method: 'PATCH', body });
+    else await api('photowalk_events', { method: 'POST', body: { ...body, id: $('e-id').value.trim() } });
+    $('e-dlg').close(); await loadEvents(editingEvent ? editingEvent.id : $('e-id').value.trim()); say('Walk saved.');
+  } catch (err) { $('e-err').textContent = /duplicate|unique/i.test(err.message) ? 'That ID is taken.' : err.message; }
+};
+$('e-del').onclick = async () => {
+  if (!editingEvent || prompt(`Deleting "${editingEvent.title}" also deletes its sign-ups and feedback. Type DELETE to confirm.`) !== 'DELETE') return;
+  try { await api(`photowalk_events?id=eq.${encodeURIComponent(editingEvent.id)}`, { method: 'DELETE' }); $('e-dlg').close(); await loadEvents(); say('Walk deleted.'); }
+  catch (err) { $('e-err').textContent = err.message; }
+};
+
+// --- CSV ---
+function csv(name, rows, cols) {
+  const esc = v => { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const blob = new Blob(['﻿' + [cols.join(','), ...rows.map(r => cols.map(c => esc(r[c])).join(','))].join('\r\n')], { type: 'text/csv' });
+  const a = el('a', { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('s-csv').onclick = () => csv(`signups-${ev.id}.csv`, signups, ['name', 'telegram', 'age', 'gender', 'paynow_ref', 'status', 'notes', 'created_at']);
+$('f-csv').onclick = () => csv(`feedback-${ev.id}.csv`, feedback, ['got_photo', 'come_again', 'improve', 'telegram', 'created_at']);
+
+// --- Start ---
+(async () => {
+  try { const r = await fetch('products.json', { cache: 'no-store' }); if (r.ok) { const s = (await r.json()).shop || {};
+    if (s.supabase_url && s.supabase_key) { DB_URL = s.supabase_url.replace(/\/+$/, ''); DB_KEY = s.supabase_key; } } } catch {}
+  try { session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch { session = null; }
+  if (session && session.refresh_token) { try { await start(); } catch (e) { showSignIn(e.message); } } else showSignIn();
+})();
+</script>
+</body>
+</html>
