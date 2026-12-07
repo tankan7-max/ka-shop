@@ -48,6 +48,8 @@
   button.ghost { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 6px 12px; min-height: 38px; cursor: pointer; font-size: 14px; }
   #qr { display: grid; place-items: center; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 12px 0 8px; min-height: 200px; color: var(--muted); font-size: 14px; text-align: center; }
   #qr svg { width: 200px; height: 200px; display: block; }
+  .qr-save { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0 0 12px; text-align: center; }
+  .qr-save .fine { margin: 0; font-size: 13.5px; }
   .pay-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; font-size: 15px; }
   .err { color: var(--danger); font-size: 14.5px; margin: 10px 0 0; }
   .note { background: var(--brand-soft); border-radius: 12px; padding: 12px 14px; font-size: 14.5px; margin-top: 14px; }
@@ -85,6 +87,10 @@
     <h2><span class="step">2</span> <span>Pay $<span class="fee">5</span> with PayNow</span></h2>
     <p class="fine">Scan with your bank app. The amount and reference are filled in for you.</p>
     <div id="qr">Enter your Telegram handle first.</div>
+    <div class="qr-save" id="qr-save" hidden>
+      <button class="ghost" id="qr-dl" type="button">Save QR image</button>
+      <p class="fine">Paying on this phone? Save the QR, then in your bank app's PayNow scanner choose it from your photos.</p>
+    </div>
     <div class="pay-line">
       <span>PayNow <b id="pn-number"></b></span>
       <button class="ghost" id="pn-copy" type="button">Copy number</button>
@@ -129,7 +135,7 @@ const EVENT = new URLSearchParams(location.search).get('event') || 'tiong-bahru-
 // Same database and PayNow number as the shop (products.json → "shop"). Read from there when possible.
 let CFG = { url: 'https://vwokjpnlduzdomsnmqls.supabase.co', key: 'sb_publishable_YaixgZMjAuUvRR0673fZpQ_yTxgygQG', paynow: '+6590896287' };
 const $ = id => document.getElementById(id);
-let ev = null, handle = '';
+let ev = null, handle = '', lastQr = null, lastRef = '';
 
 async function rpc(fn, body) {
   const res = await fetch(`${CFG.url}/rest/v1/rpc/${fn}`, { method: 'POST',
@@ -190,13 +196,40 @@ $('tg-next').onclick = async () => {
   const ref = ('PW' + v.replace(/_/g, '')).toUpperCase().slice(0, 25);
   $('pn-ref').textContent = ref;
   unlock('s2'); $('s1').classList.add('done');
-  const q = $('qr'); q.textContent = 'Loading QR…';
-  if (await loadQr() && window.qrcode) { const qr = qrcode(0, 'M'); qr.addData(payload(+ev.fee, ref)); qr.make(); q.innerHTML = qr.createSvgTag(4, 8); }
+  const q = $('qr'); q.textContent = 'Loading QR…'; $('qr-save').hidden = true; lastQr = null; lastRef = ref;
+  if (await loadQr() && window.qrcode) { const qr = qrcode(0, 'M'); qr.addData(payload(+ev.fee, ref)); qr.make(); q.innerHTML = qr.createSvgTag(4, 8); lastQr = qr; $('qr-save').hidden = false; }
   else q.textContent = `QR unavailable. Pay $${+ev.fee} to PayNow ${CFG.paynow} with reference ${ref}.`;
   $('s2').scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 $('tg').addEventListener('keydown', e => { if (e.key === 'Enter') $('tg-next').click(); });
 $('tg').addEventListener('input', () => { if (handle) { handle = ''; lock('s2'); lock('s3'); $('paid').checked = false; } });
+
+// Save the PayNow QR as a PNG (with amount and reference printed under it) so people paying on the same phone can scan it from their photos.
+function qrPng() {
+  const n = lastQr.getModuleCount(), cell = 10, quiet = 4 * cell, size = n * cell + quiet * 2, W = size, H = size + 110;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (lastQr.isDark(r, k)) g.fillRect(quiet + k * cell, quiet + r * cell, cell, cell);
+  g.textAlign = 'center'; g.fillStyle = '#1d2327';
+  g.font = '700 30px system-ui, -apple-system, sans-serif'; g.fillText(`PayNow $${(+ev.fee).toFixed(2)}`, W / 2, size + 30);
+  g.font = '20px system-ui, -apple-system, sans-serif'; g.fillStyle = '#5d6468';
+  g.fillText(`Ref ${lastRef} · to ${CFG.paynow}`, W / 2, size + 62);
+  g.fillText(ev.title, W / 2, size + 92);
+  return new Promise(res => c.toBlob(res, 'image/png'));
+}
+$('qr-dl').onclick = async () => {
+  if (!lastQr) return;
+  const blob = await qrPng(), name = `paynow-${lastRef}.png`;
+  const file = new File([blob], name, { type: 'image/png' });
+  // Phones: the share sheet has "Save Image", which puts it in Photos. Elsewhere: a normal download.
+  if (navigator.canShare && navigator.canShare({ files: [file] }) && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+    try { await navigator.share({ files: [file], title: 'PayNow QR' }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  $('qr-dl').textContent = 'Saved'; setTimeout(() => $('qr-dl').textContent = 'Save QR image', 1500);
+};
 
 $('pn-copy').onclick = () => navigator.clipboard?.writeText(CFG.paynow).then(() => { $('pn-copy').textContent = 'Copied'; setTimeout(() => $('pn-copy').textContent = 'Copy number', 1500); });
 
