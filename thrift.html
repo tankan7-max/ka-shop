@@ -420,14 +420,21 @@ $('checkout-btn').onclick = () => {
 $('co-back').onclick = () => $('checkout').close();
 ['co-name', 'co-where'].forEach(id => $(id).addEventListener('input', () => store.set(DETAILS_KEY, { name: $('co-name').value, where: $('co-where').value })));
 function ready() { if (!$('co-where').value.trim()) { $('co-error').textContent = 'Tell us where to meet or send it, so we can arrange it.'; $('co-where').focus(); return false; } return true; }
+// Tell the shop's database an order was sent, so the owner gets a phone notification. Fire and forget: the order itself goes by WhatsApp.
+function notifyOwner() {
+  const url = String(shop.supabase_url || '').replace(/\/+$/, ''), key = String(shop.supabase_key || ''); if (!url || !key) return;
+  try { fetch(`${url}/rest/v1/rpc/thrift_order_notice`, { method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_items: bagItems().map(i => i.id) }), keepalive: true }).catch(() => {}); } catch (e) {}
+}
 $('co-wa').onclick = () => {
   if (!ready()) return;
   const num = String(shop.whatsapp || '').replace(/\D/g, ''); if (!num) { $('co-error').textContent = 'The seller has not set a WhatsApp number yet. Use Copy order instead.'; return; }
+  notifyOwner();
   window.open(`https://wa.me/${num}?text=${encodeURIComponent(orderText())}`, '_blank', 'noopener');
   $('co-error').textContent = '';
 };
 $('co-copy').onclick = async () => {
   if (!ready()) return;
+  notifyOwner();
   try { await navigator.clipboard.writeText(orderText()); toast('Order copied. Paste it to the seller.'); } catch (e) { window.prompt('Copy your order:', orderText()); }
 };
 
