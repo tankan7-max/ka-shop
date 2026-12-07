@@ -1,4 +1,4 @@
--- Profile Photo Walk: sign-ups and feedback, for photowalk.html and photowalk-feedback.html.
+-- Profile Photo Walk: sign-ups and feedback, for photowalk.html, photowalk-feedback.html and photowalk-admin.html.
 -- Run this ONCE in the Supabase dashboard: SQL Editor -> New query -> paste -> Run. It is safe to run again.
 --
 -- Who can see what:
@@ -7,8 +7,7 @@
 --       photowalk_signup(...)    -> adds a sign-up if there is room
 --       photowalk_feedback(...)  -> adds one feedback answer
 --   * Only the shop owner (a row in "admins", the same login as products.html) can read sign-ups and feedback
---     and change a sign-up's status (confirm after checking PayNow, mark refunded). Until there is an owner page,
---     use Supabase -> Table Editor -> photowalk_signups.
+--     and change a sign-up's status (confirm after checking PayNow, mark refunded). Use photowalk-admin.html.
 
 create table if not exists public.photowalk_events (
   id          text primary key check (id ~ '^[a-z0-9][a-z0-9-]{0,79}$'),
