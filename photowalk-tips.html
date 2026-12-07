@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Profile Photo Walk — tip sheet</title>
+<meta name="description" content="Route, pairings and photo tips for the Profile Photo Walk in Tiong Bahru.">
+<meta name="theme-color" content="#2f3437">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Profile Photo Walk — tip sheet">
+<meta property="og:description" content="Route, pairings and photo tips for Sun 20 Dec in Tiong Bahru.">
+<meta property="og:url" content="https://tankan7-max.github.io/ka-shop/photowalk-tips.html">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous">
+<style>
+  :root { --ink: #1d2327; --muted: #5d6468; --line: #e0e2e3; --brand: #2f3437; --brand-dark: #1a1d1f; --soft: #eceeef; --bg: #f5f5f4; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body { margin: 0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  a { color: var(--brand); }
+  main { max-width: 680px; margin: 0 auto; padding: 22px 16px calc(48px + env(safe-area-inset-bottom, 0px)); }
+  .kicker { margin: 0; color: var(--muted); font-size: 14px; }
+  h1 { margin: 4px 0 6px; font-size: clamp(27px, 7.5vw, 36px); line-height: 1.12; letter-spacing: -.01em; }
+  .lead { margin: 0; color: var(--muted); }
+  nav.jump { display: flex; gap: 6px; overflow-x: auto; margin: 16px -16px 6px; padding: 0 16px 4px; scrollbar-width: none; position: sticky; top: 0; z-index: 500;
+             background: var(--bg); padding-top: 8px; }
+  nav.jump::-webkit-scrollbar { display: none; }
+  nav.jump a { flex: none; text-decoration: none; font-size: 14px; font-weight: 600; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin: 14px 0; scroll-margin-top: 56px; }
+  h2 { margin: 0 0 4px; font-size: 21px; }
+  h2 + p { margin-top: 0; color: var(--muted); }
+  ul, ol { padding-left: 20px; margin: 10px 0 0; }
+  li { margin: 6px 0; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0 0; }
+  .fact { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
+  .fact small { display: block; color: var(--muted); font-size: 12.5px; }
+  .fact b { font-size: 15px; }
+  #map { height: 360px; border-radius: 12px; border: 1px solid var(--line); margin: 12px 0 10px; z-index: 0; }
+  .num-pin { background: var(--brand); color: #fff; border: 2px solid #fff; border-radius: 50%; display: grid; place-items: center;
+             font: 700 13px/1 system-ui, sans-serif; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+  .num-pin.meet { background: #fff; color: var(--brand); border-color: var(--brand); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 12px; background: var(--brand); color: #fff;
+         text-decoration: none; font-weight: 700; font-size: 15px; }
+  .table-wrap { overflow-x: auto; margin-top: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12.5px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+  td.r { font-weight: 700; width: 1%; white-space: nowrap; }
+  td.t { white-space: nowrap; color: var(--muted); }
+  td a { color: var(--ink); }
+  td.p { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  tr.hl { background: #fff7dc; }
+  .finder { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; font-size: 15px; }
+  .finder select { height: 40px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; font: inherit; background: #fff; }
+  .note { background: var(--soft); border-radius: 10px; padding: 10px 12px; font-size: 14.5px; margin-top: 12px; }
+  .prompts li { font-style: italic; }
+  .prompts li b { font-style: normal; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 24px; }
+  @media (max-width: 480px) { .facts { grid-template-columns: 1fr 1fr; } .facts .fact:last-child { grid-column: 1 / -1; } #map { height: 300px; } }
+  @media print { nav.jump, .finder, .btn { display: none; } section { break-inside: avoid; } body { background: #fff; } #map { height: 300px; } }
+</style>
+</head>
+<body>
+<main>
+  <p class="kicker">Profile Photo Walk · Tiong Bahru</p>
+  <h1>Tip sheet</h1>
+  <p class="lead">You leave with 5–10 photos you'd actually put on your profile, all of them on your own phone.</p>
+
+  <div class="facts">
+    <div class="fact"><small>When</small><b>Sun 20 Dec, 5:00 PM</b></div>
+    <div class="fact"><small>Meet</small><b>Tiong Bahru MRT, Exit A</b></div>
+    <div class="fact"><small>Ends</small><b>~7:10 PM at the market</b></div>
+  </div>
+
+  <nav class="jump" aria-label="Sections">
+    <a href="#route">Route</a><a href="#pairs">Pairings</a><a href="#how">How it works</a><a href="#light">Light</a>
+    <a href="#shots">5 shots</a><a href="#prompts">Prompts</a><a href="#avoid">Avoid</a><a href="#after">After</a>
+  </nav>
+
+  <section id="route">
+    <h2>Route</h2>
+    <p>About 1 km on foot, 7 shooting spots, one per round. Tap a pin for tips. Zoom out to see the meeting point (M) at the MRT.</p>
+    <div id="map" role="img" aria-label="Map of the 7 photo spots around Tiong Bahru"></div>
+    <a class="btn" id="gmaps" target="_blank" rel="noopener">Open walking route in Google Maps</a>
+    <p class="note">If it rains, Yong Siak Street and Eng Hoon Street both have covered five-foot walkways.</p>
+  </section>
+
+  <section id="pairs">
+    <h2>Round and pairings</h2>
+    <p>You get a number from 1 to 8 at check-in. Each round, find your partner below.</p>
+    <div class="finder">
+      <label for="me">My number</label>
+      <select id="me"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select>
+      <span id="mine"></span>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>#</th><th>Time</th><th>Spot</th><th>Pairs</th></tr></thead>
+      <tbody id="rounds"></tbody>
+    </table></div>
+  </section>
+
+  <section id="how">
+    <h2>How it works</h2>
+    <ul>
+      <li><b>Your phone, your photos.</b> Your partner shoots on your phone. No one keeps or sends anyone else's pictures.</li>
+      <li><b>7 rounds of 12 min</b>, one new partner and one new spot each round, so you pair with everyone once. About 6 min each way, then swap.</li>
+      <li><b>Ask before you direct.</b> "Can I move you a bit to the left?" Keep it friendly and hands-off.</li>
+      <li><b>Shoot a lot.</b> 30–50 frames per spot is normal. You'll pick the best later, so don't stop to review after every shot.</li>
+    </ul>
+  </section>
+
+  <section id="light">
+    <h2>Light and angles</h2>
+    <p>Soft light and a camera at eye level do most of the work.</p>
+    <ul>
+      <li><b>Golden hour is your friend.</b> Late-afternoon light is warm and soft. Face your subject toward the light, not away from it.</li>
+      <li><b>Harsh sun? Find open shade.</b> A covered walkway or a building's shadow gives even light with no squinting.</li>
+      <li><b>Camera at eye level or slightly above.</b> Shooting from below adds chins.</li>
+      <li><b>Use the 2x lens for portraits.</b> Step back and zoom rather than shooting close on 1x, which distorts faces.</li>
+      <li><b>Tap to focus on the eyes</b>, then drag exposure down slightly if the skin looks washed out.</li>
+      <li><b>Background check:</b> no poles growing out of heads, no bins, no crowds. Move one step to fix it.</li>
+    </ul>
+  </section>
+
+  <section id="shots">
+    <h2>The 5 shots to get</h2>
+    <p>A strong profile needs variety, so aim to leave with at least one of each.</p>
+    <ol>
+      <li><b>Clear face shot</b> — head and shoulders, real smile, looking at the camera. This is your first photo.</li>
+      <li><b>Full body</b> — standing or walking, whole outfit visible.</li>
+      <li><b>Candid</b> — laughing, mid-step, looking away. It should feel like a moment, not a pose.</li>
+      <li><b>Doing something</b> — holding a coffee, browsing a shop, reading on a bench. It gives people something to message you about.</li>
+      <li><b>Wider scene</b> — you plus an interesting background (shophouses, a mural, greenery).</li>
+    </ol>
+  </section>
+
+  <section id="prompts">
+    <h2>Prompts for natural shots</h2>
+    <p>Give your partner something to do instead of asking them to "pose".</p>
+    <ul class="prompts">
+      <li>"Walk toward me slowly and look past me."</li>
+      <li>"Tell me about the last good meal you had." <b>(Shoot while they talk.)</b></li>
+      <li>"Look away, then back at me when I say now."</li>
+      <li>"Lean on the wall and put a hand in your pocket."</li>
+      <li>"Fake laugh." <b>It usually turns into a real one by the third try.</b></li>
+      <li><b>Hands:</b> hold something (a drink, sunglasses, a strap) so they don't hang stiffly.</li>
+    </ul>
+  </section>
+
+  <section id="avoid">
+    <h2>Avoid</h2>
+    <ul>
+      <li>Sunglasses or caps covering your eyes in the main photo</li>
+      <li>Heavy filters, beauty mode or portrait-mode blur that smudges hair edges</li>
+      <li>Mirror selfies and car selfies</li>
+      <li>Photos where it's unclear which person is you</li>
+      <li>Squinting into direct sun</li>
+      <li>The same outfit and pose in every photo</li>
+    </ul>
+  </section>
+
+  <section id="after">
+    <h2>After the walk</h2>
+    <p>Pick 4–6 photos and lead with your clearest face shot.</p>
+    <ul>
+      <li><b>Favourite them on the spot</b> so you're not scrolling 200 frames tonight.</li>
+      <li><b>Light edits only:</b> straighten, crop, nudge brightness. Your photos should still look like you in person.</li>
+      <li><b>Get a second opinion.</b> Ask a friend which photo they'd pick. People often choose differently from how they'd choose for themselves.</li>
+      <li><b>Suggested order:</b> face shot → full body → activity → candid → wider scene.</li>
+    </ul>
+    <p class="note">Before you leave, fill in the 1-minute <a href="./photowalk-feedback.html">feedback form</a> and collect your $4 deposit.</p>
+  </section>
+
+  <footer>Your photos stay on your phone. Nobody else keeps them.</footer>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin="anonymous"></script>
+<script>
+const MEET = { name: 'Tiong Bahru MRT (EW17), Exit A', time: '5:00 PM', lat: 1.2863612, lng: 103.8271482 };
+const STOPS = [
+  { name: 'Yong Siak Street', time: '5:15 PM', lat: 1.2830484, lng: 103.8300626, tip: 'Café and bookstore "doing something" shots. Covered.' },
+  { name: 'Moh Guan Terrace', time: '5:30 PM', lat: 1.2838786, lng: 103.8305259, tip: 'Curved stairwells, tree-lined street. Full-body walking shots.' },
+  { name: 'Air raid shelter, Guan Chuan Street', time: '5:45 PM', lat: 1.2834266, lng: 103.8308202, tip: 'Clean white Art Deco walls for face shots.' },
+  { name: 'Seng Poh Garden', time: '6:00 PM', lat: 1.2837524, lng: 103.8312108, tip: 'Greenery and candid bench shots.' },
+  { name: 'Bird Singing mural, Seng Poh Lane', time: '6:15 PM', lat: 1.2843434, lng: 103.8327502, tip: 'Wide scene shots against the mural.' },
+  { name: 'Eng Hoon Street shophouses', time: '6:30 PM', lat: 1.2844540, lng: 103.8336531, tip: 'Golden-hour shophouse fronts. Covered.' },
+  { name: 'Tiong Bahru Market (outside)', time: '6:45 PM', lat: 1.2850771, lng: 103.8328072, tip: 'Last light, then wrap-up here at 7:10 PM.' }
+];
+// Round-robin for 8 people: everyone pairs with everyone else exactly once over 7 rounds.
+const PAIRS = [
+  [[8,1],[2,7],[3,6],[4,5]], [[8,2],[1,3],[4,7],[5,6]], [[8,3],[2,4],[1,5],[6,7]], [[8,4],[3,5],[2,6],[1,7]],
+  [[8,5],[4,6],[3,7],[1,2]], [[8,6],[5,7],[1,4],[2,3]], [[8,7],[1,6],[2,5],[3,4]]
+];
+const gmapsPlace = s => `https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}`;
+
+// Table
+const tb = document.getElementById('rounds');
+STOPS.forEach((s, i) => {
+  const tr = document.createElement('tr'); tr.dataset.round = i;
+  tr.innerHTML = `<td class="r">${i + 1}</td><td class="t">${s.time}</td><td><a target="_blank" rel="noopener"></a></td><td class="p"></td>`;
+  const a = tr.querySelector('a'); a.href = gmapsPlace(s); a.textContent = s.name;
+  tr.querySelector('.p').textContent = PAIRS[i].map(p => p.join('–')).join(' · ');
+  tb.append(tr);
+});
+document.getElementById('me').onchange = e => {
+  const n = +e.target.value, out = document.getElementById('mine');
+  tb.querySelectorAll('tr').forEach(tr => {
+    tr.classList.toggle('hl', !!n);
+    if (!n) return tr.querySelector('.p').textContent = PAIRS[tr.dataset.round].map(p => p.join('–')).join(' · ');
+    const pair = PAIRS[tr.dataset.round].find(p => p.includes(n));
+    tr.querySelector('.p').textContent = 'with #' + pair.find(x => x !== n);
+  });
+  out.textContent = n ? 'Showing your partner for each round.' : '';
+  try { n ? localStorage.setItem('photowalk-me', n) : localStorage.removeItem('photowalk-me'); } catch {}
+};
+try { const saved = localStorage.getItem('photowalk-me'); if (saved) { const sel = document.getElementById('me'); sel.value = saved; sel.onchange({ target: sel }); } } catch {}
+
+// Google Maps walking route through every stop
+const ll = s => `${s.lat},${s.lng}`;
+document.getElementById('gmaps').href = 'https://www.google.com/maps/dir/?api=1&travelmode=walking'
+  + '&origin=' + ll(MEET) + '&destination=' + ll(STOPS[STOPS.length - 1])
+  + '&waypoints=' + encodeURIComponent(STOPS.slice(0, -1).map(ll).join('|'));
+
+// Map
+if (window.L) {
+  const map = L.map('map', { scrollWheelZoom: false, tap: true });
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    maxZoom: 19, subdomains: 'abcd',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+  }).addTo(map);
+  const pin = (label, cls = '') => L.divIcon({ className: '', html: `<div class="num-pin ${cls}" style="width:28px;height:28px">${label}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] });
+  const pts = [MEET, ...STOPS].map(s => [s.lat, s.lng]);
+  L.polyline(pts, { color: '#2f3437', weight: 3, opacity: .55, dashArray: '6 6' }).addTo(map);
+  L.marker([MEET.lat, MEET.lng], { icon: pin('M', 'meet'), title: MEET.name }).addTo(map)
+    .bindPopup(`<b>Meet · ${MEET.time}</b><br>${MEET.name}`);
+  STOPS.forEach((s, i) => L.marker([s.lat, s.lng], { icon: pin(i + 1), title: s.name }).addTo(map)
+    .bindPopup(`<b>Round ${i + 1} · ${s.time}</b><br>${s.name}<br><span style="color:#5d6468">${s.tip}</span><br><a href="${gmapsPlace(s)}" target="_blank" rel="noopener">Open in Google Maps</a>`));
+  map.fitBounds(STOPS.map(s => [s.lat, s.lng]), { padding: [22, 22], maxZoom: 18 });   // the stops are close together; the MRT sits just off to the west
+} else {
+  document.getElementById('map').innerHTML = '<p style="padding:16px;color:#5d6468">The map couldn\'t load. Use the Google Maps button below.</p>';
+}
+</script>
+</body>
+</html>
