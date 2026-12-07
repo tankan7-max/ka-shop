@@ -33,3 +33,39 @@ revoke all on function public.notify_order_sent() from public, anon, authenticat
 
 drop trigger if exists orders_notify on public.orders;
 create trigger orders_notify after update on public.orders for each row execute function public.notify_order_sent();
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- Thrift orders (thrift.html). They only ever go out as a WhatsApp message, so the page tells the database when
+-- a customer sends one. The function checks the items against thrift_items (names and prices come from the
+-- database, not the page), sends no personal details, ignores repeats of the same bag within 10 minutes and
+-- allows at most 20 notices an hour so nobody can flood your phone.
+create table if not exists public.thrift_notice_log (id bigserial primary key, at timestamptz not null default now(), bag text not null);
+alter table public.thrift_notice_log enable row level security;
+revoke all on public.thrift_notice_log from anon, authenticated;
+
+create or replace function public.thrift_order_notice(p_items jsonb)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare v_topic text; v_ids text[]; v_bag text; v_n int; v_total numeric; v_names text;
+begin
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) not between 1 and 30
+     or exists (select 1 from jsonb_array_elements(p_items) x where jsonb_typeof(x) <> 'string' or length(x #>> '{}') > 80) then return false; end if;
+  select array_agg(distinct x #>> '{}') into v_ids from jsonb_array_elements(p_items) x;
+  select count(*), coalesce(sum(price_sgd), 0), coalesce(string_agg(name, ', ' order by name), '') into v_n, v_total, v_names
+    from public.thrift_items where id = any(v_ids) and active and status = 'available';
+  if v_n = 0 then return false; end if;
+  v_bag := md5(array_to_string((select array_agg(id order by id) from public.thrift_items where id = any(v_ids) and active and status = 'available'), ','));
+  if exists (select 1 from public.thrift_notice_log where bag = v_bag and at > now() - interval '10 minutes') then return true; end if;
+  if (select count(*) from public.thrift_notice_log where at > now() - interval '1 hour') >= 20 then return false; end if;
+  delete from public.thrift_notice_log where at < now() - interval '2 days';
+  insert into public.thrift_notice_log (bag) values (v_bag);
+  begin
+    select decrypted_secret into v_topic from vault.decrypted_secrets where name = 'ntfy_topic';
+    if v_topic is null then return false; end if;
+    perform net.http_post(url := 'https://ntfy.sh/', body := jsonb_build_object('topic', v_topic, 'title', 'New thrift order', 'message',
+      'S$' || to_char(v_total, 'FM999990.00') || ', ' || v_n || ' item' || case when v_n = 1 then '' else 's' end || E'\n' || left(v_names, 500),
+      'tags', jsonb_build_array('shopping_bags'), 'priority', 4));
+  exception when others then return false; end;
+  return true;
+end $$;
+revoke all on function public.thrift_order_notice(jsonb) from public;
+grant execute on function public.thrift_order_notice(jsonb) to anon, authenticated;
