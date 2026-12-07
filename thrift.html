@@ -143,6 +143,12 @@
   form.order label { display: block; font-weight: 600; margin-top: 12px; font-size: 14.5px; }
   form.order input, form.order textarea, form.order select { display: block; width: 100%; margin-top: 4px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 16px; height: auto; min-height: 44px; }
   form.order .fine { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+  #paynow-box { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin: 12px 0; background: #f8fbfb; }
+  #paynow-box h3 { margin: 0 0 8px; font-size: 15px; }
+  #paynow-qr { display: grid; place-items: center; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 8px 0; min-height: 120px; text-align: center; color: var(--muted); font-size: 13px; }
+  #paynow-qr svg { width: 180px; height: 180px; display: block; }
+  form.order label.paynow-paid { display: flex; align-items: center; gap: 8px; font-weight: 700; margin-top: 10px; cursor: pointer; }
+  form.order .paynow-paid input { width: 20px; height: 20px; margin: 0; accent-color: var(--brand); flex: none; }
   .error { color: var(--danger); font-weight: 600; min-height: 20px; margin: 8px 0 0; }
   #toast { position: fixed; z-index: 60; left: 50%; top: calc(72px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); background: rgba(20,26,30,.94); color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 14px; max-width: calc(100vw - 28px); }
   footer.site a { color: var(--brand-dark); }
@@ -259,7 +265,16 @@
     <label>Address or preferred meet-up spot<textarea id="co-where" rows="2" maxlength="300" placeholder="e.g. Tampines MRT, weekday evenings"></textarea></label>
     <label>Note (optional)<textarea id="co-note" rows="2" maxlength="400"></textarea></label>
     <p class="fine" id="co-collect"></p>
-    <p class="fine">Each item is one of a kind, so it is yours once the seller confirms it on WhatsApp. Payment by PayNow: <b id="co-paynow"></b>.</p>
+    <div id="paynow-box" hidden>
+      <h3>Pay with PayNow</h3>
+      <div id="paynow-qr">Loading QR…</div>
+      <button id="paynow-download" type="button" hidden>Download QR code</button>
+      <p class="fine">Scan with your bank app to pay <b id="paynow-amount"></b> to <span id="paynow-name"></span>. Reference: <b id="paynow-ref"></b></p>
+      <p class="fine">PayNow: <b id="co-paynow"></b> <button id="paynow-copy" type="button">Copy number</button></p>
+      <p id="paynow-fallback" class="fine" hidden>QR didn’t load. Pay the total to the PayNow number above in your bank app, then send your order below.</p>
+      <label class="paynow-paid"><input type="checkbox" id="paynow-paid"> I’ve paid with PayNow</label>
+    </div>
+    <p class="fine">Each item is one of a kind, so it is yours once the seller confirms it on WhatsApp.</p>
     <p class="error" id="co-error" role="alert"></p>
     <div class="actions">
       <button class="primary" type="button" id="co-wa">Send order on WhatsApp</button>
@@ -401,18 +416,88 @@ function orderText() {
   const list = bagItems(), total = list.reduce((t, i) => t + i.price, 0);
   const lines = [`Order from ${shop.name || 'Pre-loved Corner'}`, ''];
   list.forEach(i => lines.push(`• ${i.name} — ${money(i.price)}`));
-  lines.push('', `Total: ${money(total)}`, `Collection: ${$('co-how').value}`);
+  lines.push('', `Total: ${money(total)}`);
+  if (PAYNOW) lines.push(`Order ref: ${payRef}`, $('paynow-paid').checked ? `Paid via PayNow: ${money(total)} (ref ${payRef})` : 'Payment: PayNow, not marked as paid yet');
+  lines.push(`Collection: ${$('co-how').value}`);
   if ($('co-where').value.trim()) lines.push(`Where: ${$('co-where').value.trim()}`);
   if ($('co-name').value.trim()) lines.push(`Name: ${$('co-name').value.trim()}`);
   if ($('co-note').value.trim()) lines.push(`Note: ${$('co-note').value.trim()}`);
   return lines.join('\n');
 }
+// --- PayNow: the checkout QR (SGQR / EMVCo payload with the PayNow proxy, the amount and an order reference). TLV fields; CRC-16/CCITT-FALSE over the payload including "6304". ---
+function crc16ccitt(str) {
+  let crc = 0xFFFF;
+  for (let i = 0; i < str.length; i++) { crc ^= str.charCodeAt(i) << 8; for (let j = 0; j < 8; j++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1); crc &= 0xFFFF; }
+  return crc.toString(16).toUpperCase().padStart(4, '0');
+}
+const tlv = (id, value) => id + String(value.length).padStart(2, '0') + value;
+// "paynow" in thrift.json is a mobile number (8 digits, or with +65) or a company UEN.
+function paynowTarget() {
+  const raw = String(shop.paynow || '').replace(/[\s-]/g, ''); if (!raw) return null;
+  if (/^\+?\d+$/.test(raw)) { const d = raw.replace('+', ''); return { type: '0', value: '+' + (d.length === 8 ? '65' + d : d) }; }
+  return { type: '2', value: raw.toUpperCase() };
+}
+let PAYNOW = null, payRef = '';
+function paynowPayload(amount, ref) {
+  const name = String(shop.name || '').replace(/[^\x20-\x7E]/g, '').trim().slice(0, 25) || 'NA';
+  const acct = tlv('00', 'SG.PAYNOW') + tlv('01', PAYNOW.type) + tlv('02', PAYNOW.value) + tlv('03', '0');
+  const body = tlv('00', '01') + tlv('01', '12') + tlv('26', acct) + tlv('52', '0000') + tlv('53', '702') + tlv('54', amount.toFixed(2)) + tlv('58', 'SG') + tlv('59', name) + tlv('60', 'Singapore') + tlv('62', tlv('01', ref));
+  return body + '6304' + crc16ccitt(body + '6304');
+}
+let qrLibPromise = null;
+function loadQrLib() {
+  if (window.qrcode) return Promise.resolve(true);
+  if (qrLibPromise) return qrLibPromise;
+  qrLibPromise = new Promise(resolve => {
+    const urls = ['qrcode.js', 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js', 'https://unpkg.com/qrcode-generator@1.4.4/qrcode.min.js'];
+    const next = i => { if (i >= urls.length) return resolve(false); const sc = document.createElement('script'); sc.src = urls[i]; sc.onload = () => resolve(true); sc.onerror = () => next(i + 1); document.head.appendChild(sc); };
+    next(0);
+  });
+  return qrLibPromise;
+}
+// The order reference stays the same while the bag stays the same, so the reference paid with is the one in the message.
+const REF_KEY = 'pre-loved-corner-ref';
+function orderRef() {
+  const sig = JSON.stringify(bagItems().map(i => i.id).sort());
+  try { const sv = JSON.parse(localStorage.getItem(REF_KEY) || 'null'); if (sv && sv.sig === sig && /^PLC-\d{6}-\d{5}$/.test(sv.ref)) return sv.ref; } catch (e) {}
+  const ref = 'PLC-' + new Date().toISOString().slice(2, 10).replaceAll('-', '') + '-' + String(Math.floor(Math.random() * 100000)).padStart(5, '0');
+  try { localStorage.setItem(REF_KEY, JSON.stringify({ sig, ref })); } catch (e) {}
+  return ref;
+}
+function showPaynow(total) {
+  PAYNOW = paynowTarget(); const box = $('paynow-box'); box.hidden = !PAYNOW; if (!PAYNOW) { payRef = ''; return; }
+  const ref = orderRef(); if (ref !== payRef) $('paynow-paid').checked = false; payRef = ref;
+  $('paynow-amount').textContent = money(total); $('paynow-name').textContent = shop.name || ''; $('paynow-ref').textContent = ref; $('co-paynow').textContent = PAYNOW.value;
+  $('paynow-fallback').hidden = true; $('paynow-download').hidden = true; const qrEl = $('paynow-qr'); qrEl.textContent = 'Loading QR…';
+  loadQrLib().then(ok => {
+    if (!ok || !window.qrcode) { $('paynow-fallback').hidden = false; qrEl.textContent = 'QR unavailable. Pay with the number below.'; return; }
+    if (payRef !== ref) return;
+    const qr = qrcode(0, 'M'); qr.addData(paynowPayload(total, ref)); qr.make();
+    qrEl.innerHTML = qr.createSvgTag(4, 8); qrEl.setAttribute('role', 'img'); qrEl.setAttribute('aria-label', `PayNow QR code for ${money(total)}, reference ${ref}`); $('paynow-download').hidden = false;
+  });
+}
+$('paynow-copy').onclick = async () => { try { await navigator.clipboard.writeText(PAYNOW.value); toast('PayNow number copied'); } catch (e) { window.prompt('PayNow number:', PAYNOW.value); } };
+$('paynow-download').onclick = () => {
+  const svgEl = document.querySelector('#paynow-qr svg'); if (!svgEl) return;
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'), scale = 3; c.width = (img.naturalWidth || 260) * scale; c.height = (img.naturalHeight || 260) * scale;
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+    c.toBlob(b => {
+      if (!b) { toast('Could not make the QR image'); return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `paynow-qr-${payRef}.png`; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('QR code downloaded');
+    }, 'image/png');
+  };
+  img.onerror = () => toast('Could not make the QR image');
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svgEl));
+};
 $('checkout-btn').onclick = () => {
   const list = bagItems(); if (!list.length) return;
   const lines = $('co-lines'); lines.textContent = '';
   list.forEach(i => lines.append(el('li', { textContent: `${i.name} — ${money(i.price)}` })));
   $('co-total').textContent = money(list.reduce((t, i) => t + i.price, 0));
-  $('co-paynow').textContent = shop.paynow || '';
+  showPaynow(list.reduce((t, i) => t + i.price, 0));
   $('co-collect').textContent = shop.collection || ''; $('co-error').textContent = '';
   const saved = store.get(DETAILS_KEY); if (saved) { $('co-name').value = saved.name || ''; $('co-where').value = saved.where || ''; }
   setBag(false); $('checkout').showModal();
@@ -423,7 +508,7 @@ function ready() { if (!$('co-where').value.trim()) { $('co-error').textContent 
 // Tell the shop's database an order was sent, so the owner gets a phone notification. Fire and forget: the order itself goes by WhatsApp.
 function notifyOwner() {
   const url = String(shop.supabase_url || '').replace(/\/+$/, ''), key = String(shop.supabase_key || ''); if (!url || !key) return;
-  try { fetch(`${url}/rest/v1/rpc/thrift_order_notice`, { method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_items: bagItems().map(i => i.id) }), keepalive: true }).catch(() => {}); } catch (e) {}
+  try { fetch(`${url}/rest/v1/rpc/thrift_order_notice`, { method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_items: bagItems().map(i => i.id), p_paid: !!(PAYNOW && $('paynow-paid').checked), p_ref: PAYNOW ? payRef : null }), keepalive: true }).catch(() => {}); } catch (e) {}
 }
 $('co-wa').onclick = () => {
   if (!ready()) return;
