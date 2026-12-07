@@ -224,10 +224,15 @@ document.getElementById('gmaps').href = 'https://www.google.com/maps/dir/?api=1&
 // Map
 if (window.L) {
   const map = L.map('map', { scrollWheelZoom: false, tap: true });
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-    maxZoom: 19, subdomains: 'abcd',
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
-  }).addTo(map);
+  // Street map tiles. OpenStreetMap needs no key. CARTO's cleaner style now needs a free key
+  // (carto.com/basemaps/apikey): paste it here to switch to it, or leave empty to use OpenStreetMap.
+  const CARTO_KEY = '';
+  const osm = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+  (CARTO_KEY
+    ? L.tileLayer(`https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(CARTO_KEY)}`,
+                  { maxZoom: 19, attribution: osm + ', &copy; <a href="https://carto.com/attributions">CARTO</a>' })
+    : L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: osm })
+  ).addTo(map);
   const pin = (label, cls = '') => L.divIcon({ className: '', html: `<div class="num-pin ${cls}" style="width:28px;height:28px">${label}</div>`, iconSize: [28, 28], iconAnchor: [14, 14] });
   const pts = [MEET, ...STOPS].map(s => [s.lat, s.lng]);
   L.polyline(pts, { color: '#2f3437', weight: 3, opacity: .55, dashArray: '6 6' }).addTo(map);
