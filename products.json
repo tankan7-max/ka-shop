@@ -1370,6 +1370,27 @@
         "scale": 1.4,
         "offset_y": -0.05
       }
+    },
+    {
+      "name": "Cheetos Flamin' Hot Crunchy",
+      "category": "Chips & crisps",
+      "price_sgd": 6.6,
+      "pack": "1 pack, 215g",
+      "id": "cheetos-flamin-hot-crunchy",
+      "model": {
+        "type": "box",
+        "color": 15690752,
+        "depth": 0.14,
+        "shape": "bag",
+        "width": 0.34,
+        "height": 0.49
+      },
+      "texture": {
+        "type": "image",
+        "image_url": "https://vwokjpnlduzdomsnmqls.supabase.co/storage/v1/object/public/product-files/cheetos-flamin-hot-crunchy/front-mxeervid.jpg",
+        "scale": 1.5,
+        "offset_y": -0.05
+      }
     }
   ],
   "version": 1,
