@@ -1979,6 +1979,56 @@ function startWorld(THREE) {
   const counterSign = new THREE.Sprite(new THREE.SpriteMaterial({ map: signTexture('Checkout', '#2a9d8f', 512, 140) }));
   counterSign.scale.set(1.6, 0.44, 1); counterSign.position.set(0, 2.35, 0); counter.add(counterSign);
   counter.updateMatrixWorld(true); addObstacle(counter); floorShadow(counter.position.x, counter.position.z, 3.6, 1.9);
+  // The cashier: an original low-poly shopkeeper standing behind the counter, facing the shop. Clicking her opens the cart.
+  // She breathes, glances at you when you are near and waves when you come close. To use your own character instead, put a .glb
+  // file in the repository (for example images/cashier.glb) and set "cashier_model": "images/cashier.glb" under "shop" in
+  // products.json; it replaces her. Use a model you made or have the right to show on a public site.
+  const cashier = (() => {
+    const g = new THREE.Group(); g.position.set(counter.position.x - 0.55, 0, counter.position.z + 0.78); g.rotation.y = Math.PI; scene.add(g);
+    const skin = std(0xf2c9a8, { roughness: 0.7 }), hair = std(0x2b2f4a), shirt = std(0xf6f3ea), apron = std(0x2a9d8f), trouser = std(0x2d3340), dark = new THREE.MeshBasicMaterial({ color: 0x1d2327 }), ribbon = std(0xf4a261);
+    const add = (geo, mat, x, y, z, parent = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); m.userData.checkout = true; clickable.push(m); return m; };
+    add(new THREE.CylinderGeometry(0.1, 0.09, 0.8, 12), trouser, -0.1, 0.4, 0); add(new THREE.CylinderGeometry(0.1, 0.09, 0.8, 12), trouser, 0.1, 0.4, 0);
+    const body = new THREE.Group(); body.position.y = 0.8; g.add(body);
+    add(new THREE.CylinderGeometry(0.19, 0.22, 0.62, 16), shirt, 0, 0.31, 0, body); add(new THREE.CylinderGeometry(0.2, 0.23, 0.42, 16), apron, 0, 0.24, 0.015, body);
+    const badge = add(new THREE.BoxGeometry(0.1, 0.05, 0.01), std(0xffffff), 0.09, 0.42, 0.215, body); badge.rotation.x = -0.12;
+    const armL = new THREE.Group(), armR = new THREE.Group(); armL.position.set(-0.25, 0.55, 0); armR.position.set(0.25, 0.55, 0); body.add(armL, armR);
+    [armL, armR].forEach(a => { add(new THREE.CylinderGeometry(0.055, 0.05, 0.5, 10), shirt, 0, -0.22, 0, a); add(new THREE.SphereGeometry(0.058, 12, 10), skin, 0, -0.5, 0, a); });
+    armL.rotation.z = 0.12; armR.rotation.z = -0.12;
+    const head = new THREE.Group(); head.position.set(0, 0.58, 0); body.add(head);
+    add(new THREE.SphereGeometry(0.17, 24, 18), skin, 0, 0.2, 0, head);
+    const cap = add(new THREE.SphereGeometry(0.18, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), hair, 0, 0.22, -0.01, head); cap.rotation.x = -0.25;
+    add(new THREE.SphereGeometry(0.1, 14, 10), hair, 0, 0.16, -0.19, head); add(new THREE.SphereGeometry(0.045, 10, 8), ribbon, 0, 0.3, -0.17, head);
+    add(new THREE.SphereGeometry(0.02, 8, 8), dark, -0.065, 0.2, 0.155, head); add(new THREE.SphereGeometry(0.02, 8, 8), dark, 0.065, 0.2, 0.155, head);
+    const smile = add(new THREE.TorusGeometry(0.035, 0.007, 6, 12, Math.PI), dark, 0, 0.145, 0.16, head); smile.rotation.z = Math.PI;
+    const st = { model: null, wave: 0, look: 0 };
+    return { g, st,
+      update(t, dt) {
+        const dx = pos.x - g.position.x, dz = pos.z - g.position.z, d = Math.hypot(dx, dz);
+        if (d > 9) return false;
+        if (st.model) { st.model.position.y = Math.sin(t * 1.6) * 0.006; return true; }
+        body.scale.y = 1 + Math.sin(t * 1.6) * 0.012;
+        const rel = Math.atan2(dx, dz) - Math.PI, want = d < 7 ? Math.max(-0.6, Math.min(0.6, Math.atan2(Math.sin(rel), Math.cos(rel)))) : 0;
+        st.look += (want - st.look) * (1 - Math.exp(-dt * 4)); head.rotation.y = st.look; head.rotation.x = Math.sin(t * 0.8) * 0.02;
+        st.wave += ((d < 3.6 ? 1 : 0) - st.wave) * (1 - Math.exp(-dt * 6));
+        armR.rotation.z = -0.12 - st.wave * (2.3 + Math.sin(t * 9) * 0.3); armL.rotation.z = 0.12 + Math.sin(t * 1.6) * 0.01;
+        return true;
+      },
+      useModel(gltf) {
+        const m = gltf.scene, box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3());
+        if (!(size.y > 0)) throw new Error('empty model');
+        const k = 1.6 / size.y; m.scale.setScalar(k); box.setFromObject(m);
+        const c = box.getCenter(new THREE.Vector3()); m.position.set(-c.x, -box.min.y, -c.z);
+        const holder = new THREE.Group(); holder.add(m);
+        m.traverse(o => { if (o.isMesh) { o.userData.checkout = true; clickable.push(o); } });
+        g.children.slice().forEach(ch => { g.remove(ch); ch.traverse(o => { const i = clickable.indexOf(o); if (i >= 0) clickable.splice(i, 1); }); });
+        g.add(holder); st.model = holder; dirty = Math.max(dirty, 2);
+      } };
+  })();
+  if (String(SHOP.cashier_model || '').trim() && modelsPossible) {
+    import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().load(String(SHOP.cashier_model).trim(),
+      gltf => { try { cashier.useModel(gltf); } catch (e) { console.warn('The cashier model could not be used; showing the built-in cashier.', e); } },
+      undefined, () => console.info('The cashier model could not be loaded; showing the built-in cashier.'))).catch(() => {});
+  }
   // Bundles: a table in the middle of the front of the shop, and (only if the table is full) two-tray shelves on the
   // left wall by the entrance. Both hold the same trays: one bundle each, with its snacks standing in it.
   const BUNDLE_TABLE = { x: 0, z: HALF_D - 7.0, w: TABLE_W, d: TABLE_D };   // far enough from the entrance that there is a clear walking lane between it and the checkout counter                                                   // the table (centre and size)
@@ -2645,6 +2695,7 @@ function startWorld(THREE) {
     if (moving || turn) dirty = Math.max(dirty, 1);
     updateHover();
     tickShoppers(dt);
+    if (cashier.update(clock.elapsedTime, dt)) dirty = Math.max(dirty, 1);   // she moves a little while you are within a few metres
     if (dirty > 0 || firstFrame) {
       dirty--;
       pos.y = EYE + (reduceMotion ? 0 : Math.sin(walked * 3.4) * 0.022);
