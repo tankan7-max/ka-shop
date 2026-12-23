@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Picture of the week and cashier — Virtual Snack Shop</title>
+<style>
+  :root { --ink: #1d2327; --muted: #5f6b70; --line: #dfe5e4; --brand: #228174; --brand-dark: #1a6a60; --danger: #b3261e; --bg: #f4f7f6; --card: #fff; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { touch-action: manipulation; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: var(--brand); color: #fff; padding: 16px 20px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 0; font-size: 14px; }
+  header a { color: #fff; }
+  main { max-width: 980px; margin: 0 auto; padding: 16px 16px 70px; }
+  h2 { font-size: 18px; margin: 0 0 6px; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { touch-action: manipulation; cursor: pointer; border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 8px 14px; min-height: 40px; }
+  button.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 700; }
+  button.primary:hover { background: var(--brand-dark); }
+  button.danger { color: var(--danger); border-color: #f0c4c0; }
+  button.small { min-height: 36px; padding: 3px 11px; font-size: 14px; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 14px 0; font-size: 14.5px; line-height: 1.5; }
+  #notice { background: #fdecea; border-color: #f5c6c2; color: #7a1f1a; }
+  #setup { background: #fff8e8; border-color: #f0c27a; color: #5f4300; }
+  #live-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; background: #e3f4f1; border-color: #b6e0d9; }
+  body.locked main > :not(#signin):not(#notice) { display: none !important; }
+  label.field, #signin label { display: block; font-weight: 600; margin-top: 10px; }
+  label.field input:not([type=checkbox]), label.field textarea, label.field select, #signin input { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; font-size: 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  #signin input { max-width: 340px; height: 42px; }
+  .error { color: var(--danger); font-weight: 600; min-height: 20px; margin: 8px 0 0; }
+  .hint { color: var(--muted); font-size: 13.5px; margin: 4px 0 0; }
+  #status { color: var(--ink); font-size: 14px; min-height: 20px; margin: 4px 2px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-top: 10px; }
+  .pic { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+  .pic.on { border-color: var(--brand); box-shadow: 0 0 0 2px #b6e0d9; }
+  .pic .img { aspect-ratio: 4 / 3; background: #e9eeee center / cover no-repeat; display: grid; place-items: center; color: var(--muted); font-size: 13px; }
+  .pic .body { padding: 8px 10px; flex: 1; font-size: 14px; }
+  .pic .name { font-weight: 650; word-break: break-word; }
+  .pic .meta { color: var(--muted); font-size: 13px; word-break: break-word; }
+  .pic .acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 0 8px; border-radius: 999px; margin-right: 4px; background: #e3f4f1; color: #14594f; }
+  .badge.cust { background: #ffe9b3; color: #5e3d00; } .badge.live { background: var(--brand); color: #fff; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } @media (max-width: 560px) { .two { grid-template-columns: 1fr; } }
+  #up-preview { max-width: 100%; max-height: 260px; border-radius: 10px; margin-top: 10px; border: 1px solid var(--line); }
+  .models { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
+  .models li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: #fff; }
+  .models li.on { border-color: var(--brand); box-shadow: 0 0 0 2px #b6e0d9; }
+  #prev { width: 100%; max-width: 340px; aspect-ratio: 3 / 4; background: linear-gradient(#cfe3df, #f1ece0); border: 1px solid var(--line); border-radius: 12px; display: block; }
+  dialog { border: 0; border-radius: 16px; padding: 18px 20px; width: min(520px, calc(100vw - 20px)); box-shadow: 0 8px 28px rgba(20,30,35,.25); color: var(--ink); }
+  dialog::backdrop { background: rgba(20,30,35,.45); }
+  .row-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  input[type=range] { width: 100%; accent-color: var(--brand); }
+</style>
+</head>
+<body class="locked">
+<header>
+  <h1>Picture of the week and cashier</h1>
+  <p>Choose what hangs on the shop wall and who stands at the counter. <a href="products.html">Snacks</a> · <a href="inventory.html">Stock</a> · <a href="thrift-admin.html">Thrift</a> · <a href="virtual-snack-shop.html">Open the shop</a></p>
+</header>
+<main>
+  <div id="notice" class="panel" role="alert" hidden></div>
+
+  <form id="signin" class="panel" hidden>
+    <b>Sign in to manage the wall and cashier</b>
+    <label>Email<input id="signin-email" type="email" autocomplete="username" required></label>
+    <label>Password<input id="signin-password" type="password" autocomplete="current-password" required></label>
+    <p id="signin-error" class="error" role="alert"></p>
+    <button class="primary" type="submit">Sign in</button>
+  </form>
+
+  <div id="live-bar" class="panel">
+    <span><b>Live.</b> Signed in as <span id="who"></span>. Changes show in the shop the next time someone opens it.</span>
+    <button id="signout" type="button">Sign out</button>
+  </div>
+  <div id="setup" class="panel" hidden>
+    <b>One-time set-up needed.</b> Open the Supabase dashboard → SQL Editor → New query, paste the whole of <code>supabase-gallery.sql</code> (in the repository) and press <b>Run</b>. Then reload this page.
+  </div>
+  <p id="status" role="status" aria-live="polite"></p>
+
+  <section class="panel" aria-labelledby="h-now">
+    <h2 id="h-now">On the wall now</h2>
+    <div id="now"></div>
+  </section>
+
+  <section class="panel" id="pending-box" aria-labelledby="h-pend" hidden>
+    <h2 id="h-pend">Waiting for your OK <span id="pend-count"></span></h2>
+    <p class="hint">Pictures customers sent at checkout. Nothing is shown in the shop until you approve it. Look at each one: people in it, other people’s work, anything unsuitable.</p>
+    <div class="grid" id="pending"></div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-lib">
+    <h2 id="h-lib">Pictures</h2>
+    <div class="grid" id="library"></div>
+    <p id="lib-empty" class="hint" hidden>No pictures yet. Add one below.</p>
+    <details style="margin-top:14px">
+      <summary><b>Add a picture</b></summary>
+      <form id="up-form">
+        <label class="field">Picture file (JPEG, PNG or WebP)<input id="up-file" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+        <img id="up-preview" alt="Preview of the picture you chose" hidden>
+        <div class="two">
+          <label class="field">Title<input id="up-title" maxlength="120" placeholder="e.g. Sunday at the market"></label>
+          <label class="field">Credit (who took it)<input id="up-credit" maxlength="80" placeholder="optional"></label>
+        </div>
+        <label class="field">Caption<textarea id="up-caption" rows="2" maxlength="400" placeholder="optional"></textarea></label>
+        <label class="field"><span><input id="up-feature" type="checkbox"> Put it on the wall now</span></label>
+        <p class="hint">The picture is made smaller (longest side 1800 px) and re-saved as JPEG, which also removes hidden camera data such as the location.</p>
+        <div class="row-btns"><button class="primary" type="submit" id="up-go">Upload</button></div>
+      </form>
+    </details>
+    <details style="margin-top:10px">
+      <summary><b>Tidy up</b></summary>
+      <p class="hint">Customers’ uploads that never turned into a request (for example a browser closed half way) stay in the inbox. This deletes inbox files older than an hour that no request points to.</p>
+      <button id="tidy" type="button">Delete unused inbox files</button>
+    </details>
+  </section>
+
+  <section class="panel" aria-labelledby="h-cash">
+    <h2 id="h-cash">Cashier</h2>
+    <p>The shop shows the built-in cashier unless you activate a 3D model (a <code>.glb</code> file, up to 8 MB). Only upload a model you made or have the right to show on a public site.</p>
+    <ul class="models" id="models"></ul>
+    <details style="margin-top:14px" open>
+      <summary><b>Add or adjust a model</b></summary>
+      <div class="two" style="margin-top:8px">
+        <form id="cm-form">
+          <label class="field">Model file (.glb)<input id="cm-file" type="file" accept=".glb,model/gltf-binary"></label>
+          <label class="field">Name<input id="cm-name" maxlength="80" value="Cashier" required></label>
+          <label class="field">Turn (degrees): <output id="cm-rot-out">0</output><input id="cm-rot" type="range" min="-180" max="180" step="5" value="0"></label>
+          <label class="field">Height (metres): <output id="cm-h-out">1.6</output><input id="cm-h" type="range" min="1" max="2.2" step="0.05" value="1.6"></label>
+          <p class="hint">The preview shows her as a shopper sees her from the shop floor. If she faces away or sideways, turn her until she faces you.</p>
+          <div class="row-btns"><button class="primary" type="submit" id="cm-save">Save model</button><button type="button" id="cm-reset" hidden>Cancel editing</button></div>
+        </form>
+        <div><canvas id="prev" role="img" aria-label="Preview of the cashier model"></canvas><p id="prev-note" class="hint"></p></div>
+      </div>
+    </details>
+  </section>
+</main>
+
+<dialog id="edit" aria-labelledby="edit-title">
+  <form method="dialog" id="edit-form">
+    <h2 id="edit-title">Edit picture</h2>
+    <label class="field">Title<input id="ed-title" maxlength="120"></label>
+    <label class="field">Credit<input id="ed-credit" maxlength="80"></label>
+    <label class="field">Caption<textarea id="ed-caption" rows="3" maxlength="400"></textarea></label>
+    <div class="row-btns"><button class="primary" type="submit" id="ed-save">Save</button><button type="button" id="ed-cancel">Cancel</button></div>
+  </form>
+</dialog>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const BUCKET = 'product-files', INBOX = 'potw-submissions', SESSION_KEY = 'virtual-snack-shop-owner-session';   // the same owner login and storage as the other owner pages
+let DB_URL = '', DB_KEY = '', session = null, pics = [], models = [], editing = null, editModel = null, newModelFile = null;
+const say = t => { $('status').textContent = t; };
+const notice = (...parts) => { const n = $('notice'); n.textContent = ''; n.append(...parts); n.hidden = false; };
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
+const pub = path => `${DB_URL}/storage/v1/object/public/${BUCKET}/${path}`;
+
+// --- Sign in and talk to the database ---
+function keepSession(s) { session = s; try { if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY); } catch (e) {} }
+async function authCall(grant, body) {
+  const res = await fetch(`${DB_URL}/auth/v1/token?grant_type=${grant}`, { method: 'POST', headers: { apikey: DB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok || !d.access_token) throw new Error(d.msg || d.error_description || d.message || 'Sign-in failed.');
+  keepSession({ access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Date.now() + (d.expires_in || 3600) * 1000, email: (d.user && d.user.email) || '' });
+}
+async function token() {
+  if (!session) throw new Error('Please sign in.');
+  if (session.expires_at - Date.now() < 60000) { try { await authCall('refresh_token', { refresh_token: session.refresh_token }); } catch (e) { showSignIn('Please sign in again.'); throw new Error('Please sign in again.'); } }
+  return session.access_token;
+}
+async function api(path, { method = 'GET', body, prefer } = {}) {
+  const t = await token();
+  const res = await fetch(`${DB_URL}/rest/v1/${path}`, { method, headers: { apikey: DB_KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json', ...(prefer ? { Prefer: prefer } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (res.status === 401) { showSignIn('Please sign in again.'); throw new Error('Please sign in again.'); }
+  const text = await res.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch (e) {}
+  if (!res.ok) { const err = new Error((data && (data.message || data.msg)) || 'HTTP ' + res.status); err.status = res.status; throw err; }
+  return data;
+}
+const rpc = (fn, args) => api(`rpc/${fn}`, { method: 'POST', body: args });
+async function storage(method, path, { body, type, json } = {}) {
+  const t = await token();
+  const res = await fetch(`${DB_URL}/storage/v1/${path}`, { method, headers: { apikey: DB_KEY, Authorization: 'Bearer ' + t, ...(type ? { 'Content-Type': type } : {}), ...(json ? { 'Content-Type': 'application/json' } : {}) }, body: json ? JSON.stringify(json) : body });
+  if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.message || d.error || 'Storage: HTTP ' + res.status); }
+  return res;
+}
+const putFile = (bucket, path, blob) => storage('POST', `object/${bucket}/${path}`, { body: blob, type: blob.type || 'application/octet-stream' });
+const delFile = async (bucket, path) => { try { await storage('DELETE', `object/${bucket}/${path}`); } catch (e) { console.warn('Could not remove', path, e); } };
+function showSignIn(message = '') { keepSession(null); document.body.classList.add('locked'); $('signin').hidden = false; $('signin-error').textContent = message; }
+$('signin').addEventListener('submit', async e => {
+  e.preventDefault(); const btn = $('signin').querySelector('button'); btn.disabled = true; $('signin-error').textContent = '';
+  try { await authCall('password', { email: $('signin-email').value.trim(), password: $('signin-password').value }); $('signin-password').value = ''; await start(); }
+  catch (err) { showSignIn(err.message); }
+  btn.disabled = false;
+});
+$('signout').onclick = async () => {
+  try { await fetch(`${DB_URL}/auth/v1/logout`, { method: 'POST', headers: { apikey: DB_KEY, Authorization: 'Bearer ' + session.access_token } }); } catch (e) {}
+  pics = []; models = []; showSignIn();
+};
+
+// --- Pictures ---
+async function start() {
+  const mine = await api('admins?select=user_id');
+  if (!mine || !mine.length) throw new Error('This login works, but it is not set up as the shop owner yet.');
+  document.body.classList.remove('locked'); $('signin').hidden = true; $('who').textContent = session.email;
+  await reload();
+}
+async function reload() {
+  try { [pics, models] = await Promise.all([api('potw_pictures?select=*&order=created_at.desc'), api('cashier_models?select=*&order=created_at.desc')]); $('setup').hidden = true; }
+  catch (e) { if (e.status === 404 || /potw_pictures|cashier_models|relation|schema cache/i.test(e.message)) { $('setup').hidden = false; pics = []; models = []; } else throw e; }
+  render();
+}
+// Pictures still in the private inbox need the owner's sign-in to be fetched.
+const blobCache = new Map();
+async function inboxUrl(path) {
+  if (blobCache.has(path)) return blobCache.get(path);
+  const res = await storage('GET', `object/authenticated/${INBOX}/${path}`); const u = URL.createObjectURL(await res.blob()); blobCache.set(path, u); return u;
+}
+function thumb(p) {
+  const d = el('div', { className: 'img', role: 'img', ariaLabel: p.title || p.caption || 'Picture' });
+  if (p.bucket === BUCKET) d.style.backgroundImage = `url("${pub(p.path)}")`;
+  else { d.textContent = 'Loading…'; inboxUrl(p.path).then(u => { d.textContent = ''; d.style.backgroundImage = `url("${u}")`; }).catch(() => { d.textContent = 'Could not load'; }); }
+  return d;
+}
+const when = iso => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+function card(p) {
+  const acts = el('div', { className: 'acts' });
+  const btn = (text, fn, cls = '') => { const b = el('button', { type: 'button', className: 'small ' + cls, textContent: text }); b.onclick = async () => { b.disabled = true; try { await fn(); } catch (e) { say('Something went wrong: ' + e.message); } b.disabled = false; }; acts.append(b); return b; };
+  if (p.status === 'pending') {
+    btn('Approve', () => approve(p, false), 'primary'); btn('Approve and put on wall', () => approve(p, true)); btn('Reject', () => reject(p), 'danger');
+  } else {
+    btn(p.featured ? 'Take off the wall' : 'Put on the wall', () => feature(p.featured ? null : p.id), p.featured ? '' : 'primary'); btn('Edit', () => openEdit(p)); btn('Delete', () => removePic(p), 'danger');
+  }
+  const meta = [p.credit && 'by ' + p.credit, p.caption, when(p.created_at), p.order_ref && 'order ' + p.order_ref].filter(Boolean).join(' · ');
+  const badges = el('div', {}, ...(p.featured ? [el('span', { className: 'badge live', textContent: 'On the wall' })] : []), ...(p.source === 'customer' ? [el('span', { className: 'badge cust', textContent: 'Customer' })] : []));
+  return el('div', { className: 'pic' + (p.featured ? ' on' : '') }, thumb(p), el('div', { className: 'body' }, badges, el('div', { className: 'name', textContent: p.title || (p.source === 'customer' ? 'Customer picture' : 'Untitled') }), el('div', { className: 'meta', textContent: meta })), acts);
+}
+function render() {
+  const featured = pics.find(p => p.featured), pending = pics.filter(p => p.status === 'pending'), library = pics.filter(p => p.status === 'approved');
+  const now = $('now'); now.textContent = '';
+  if (featured) { const c = card(featured); c.style.maxWidth = '300px'; now.append(c); } else now.append(el('p', { className: 'hint', textContent: 'Nothing is featured, so the frame in the shop shows “Coming soon”. Choose a picture below.' }));
+  $('pending-box').hidden = !pending.length; $('pend-count').textContent = pending.length ? `(${pending.length})` : '';
+  const pg = $('pending'); pg.textContent = ''; pending.forEach(p => pg.append(card(p)));
+  const lg = $('library'); lg.textContent = ''; library.forEach(p => lg.append(card(p))); $('lib-empty').hidden = library.length > 0;
+  renderModels();
+}
+async function feature(id) { await rpc('potw_feature', { p_id: id }); await reload(); say(id ? 'That picture is now on the shop wall.' : 'The wall frame now shows “Coming soon”.'); }
+async function approve(p, andFeature) {
+  const ext = (p.path.match(/\.(jpg|png|webp)$/) || [, 'jpg'])[1], dest = `potw/${p.id}.${ext}`;
+  try { await storage('POST', 'object/copy', { json: { bucketId: INBOX, sourceKey: p.path, destinationBucket: BUCKET, destinationKey: dest } }); }
+  catch (e) { const res = await storage('GET', `object/authenticated/${INBOX}/${p.path}`); await putFile(BUCKET, dest, await res.blob()); }
+  await api(`potw_pictures?id=eq.${p.id}`, { method: 'PATCH', body: { bucket: BUCKET, path: dest, status: 'approved' }, prefer: 'return=minimal' });
+  await delFile(INBOX, p.path);
+  if (andFeature) await rpc('potw_feature', { p_id: p.id });
+  await reload(); say(andFeature ? 'Approved and put on the wall.' : 'Approved. It is now in your pictures.');
+}
+async function reject(p) {
+  if (!confirm('Reject this picture? The file is deleted.')) return;
+  await delFile(INBOX, p.path); await api(`potw_pictures?id=eq.${p.id}`, { method: 'DELETE', prefer: 'return=minimal' }); await reload(); say('Rejected and deleted.');
+}
+async function removePic(p) {
+  if (!confirm(`Delete “${p.title || 'this picture'}”? This cannot be undone.${p.featured ? ' It is on the wall now, so the frame will show “Coming soon”.' : ''}`)) return;
+  await api(`potw_pictures?id=eq.${p.id}`, { method: 'DELETE', prefer: 'return=minimal' }); await delFile(p.bucket, p.path); await reload(); say('Deleted.');
+}
+function openEdit(p) { editing = p; $('ed-title').value = p.title; $('ed-credit').value = p.credit; $('ed-caption').value = p.caption; $('edit').showModal(); $('ed-title').focus(); }
+$('ed-cancel').onclick = () => $('edit').close();
+$('edit-form').addEventListener('submit', async e => {
+  e.preventDefault(); const b = $('ed-save'); b.disabled = true;
+  try { await api(`potw_pictures?id=eq.${editing.id}`, { method: 'PATCH', body: { title: $('ed-title').value.trim(), credit: $('ed-credit').value.trim(), caption: $('ed-caption').value.trim() }, prefer: 'return=minimal' }); $('edit').close(); await reload(); say('Saved.'); }
+  catch (err) { say('Could not save: ' + err.message); }
+  b.disabled = false;
+});
+
+// Re-save a picture smaller as JPEG: this also drops EXIF data such as the location.
+async function prepare(file, max = 1800) {
+  const bmp = await createImageBitmap(file).catch(() => null); if (!bmp) throw new Error('That file could not be read as a picture.');
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = el('canvas', { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) }), ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.86)); if (!blob) throw new Error('The picture could not be prepared.'); return blob;
+}
+$('up-file').onchange = () => { const f = $('up-file').files[0], im = $('up-preview'); if (!f) { im.hidden = true; return; } im.src = URL.createObjectURL(f); im.hidden = false; };
+$('up-form').addEventListener('submit', async e => {
+  e.preventDefault(); const f = $('up-file').files[0]; if (!f) return; const b = $('up-go'); b.disabled = true; say('Uploading…');
+  try {
+    const blob = await prepare(f), id = uuid(), path = `potw/${id}.jpg`;
+    await putFile(BUCKET, path, blob);
+    try { await api('potw_pictures', { method: 'POST', body: { id, title: $('up-title').value.trim(), caption: $('up-caption').value.trim(), credit: $('up-credit').value.trim(), bucket: BUCKET, path, source: 'owner', status: 'approved' }, prefer: 'return=minimal' }); }
+    catch (err) { await delFile(BUCKET, path); throw err; }
+    const onWall = $('up-feature').checked; if (onWall) await rpc('potw_feature', { p_id: id });
+    $('up-form').reset(); $('up-preview').hidden = true; await reload(); say(onWall ? 'Uploaded and put on the wall.' : 'Uploaded.');
+  } catch (err) { say('Could not upload: ' + err.message); }
+  b.disabled = false;
+});
+$('tidy').onclick = async () => {
+  const b = $('tidy'); b.disabled = true;
+  try {
+    const list = await (await storage('POST', `object/list/${INBOX}`, { json: { prefix: '', limit: 1000, sortBy: { column: 'created_at', order: 'asc' } } })).json();
+    const used = new Set(pics.filter(p => p.bucket === INBOX).map(p => p.path)), old = list.filter(o => o.name && !used.has(o.name) && Date.now() - new Date(o.created_at).getTime() > 3600e3);
+    for (const o of old) await delFile(INBOX, o.name);
+    say(old.length ? `Deleted ${old.length} unused inbox file${old.length === 1 ? '' : 's'}.` : 'Nothing to tidy.');
+  } catch (err) { say('Could not tidy: ' + err.message); }
+  b.disabled = false;
+};
+
+// --- Cashier models ---
+function renderModels() {
+  const ul = $('models'); ul.textContent = '';
+  const active = models.find(m => m.active);
+  const row = (name, on, acts) => ul.append(el('li', { className: on ? 'on' : '' }, el('span', {}, el('b', { textContent: name }), ...(on ? [el('span', { className: 'badge live', textContent: ' In the shop', style: 'margin-left:6px' })] : [])), el('span', { className: 'acts', style: 'display:flex;gap:6px;flex-wrap:wrap' }, ...acts)));
+  const mk = (text, fn, cls = '') => { const b = el('button', { type: 'button', className: 'small ' + cls, textContent: text }); b.onclick = async () => { b.disabled = true; try { await fn(); } catch (e) { say('Something went wrong: ' + e.message); } b.disabled = false; }; return b; };
+  row('Built-in cashier', !active, active ? [mk('Use the built-in cashier', async () => { await rpc('cashier_activate', { p_id: null }); await reload(); say('The shop now shows the built-in cashier.'); }, 'primary')] : []);
+  models.forEach(m => row(`${m.name} (turn ${Number(m.rotate_y)}°, ${Number(m.height_m)} m)`, m.active, [
+    ...(m.active ? [] : [mk('Use this one', async () => { await rpc('cashier_activate', { p_id: m.id }); await reload(); say(`The shop now shows “${m.name}”.`); }, 'primary')]),
+    mk('Adjust', () => startEditModel(m)),
+    mk('Delete', async () => { if (!confirm(`Delete the model “${m.name}”?${m.active ? ' The shop will go back to the built-in cashier.' : ''}`)) return; await api(`cashier_models?id=eq.${m.id}`, { method: 'DELETE', prefer: 'return=minimal' }); await delFile(BUCKET, m.path); await reload(); say('Deleted.'); }, 'danger')]));
+}
+function startEditModel(m) {
+  editModel = m; newModelFile = null; $('cm-file').value = ''; $('cm-name').value = m.name; setSliders(Number(m.rotate_y), Number(m.height_m)); $('cm-reset').hidden = false; $('cm-save').textContent = 'Save changes';
+  previewUrl(pub(m.path)); $('cm-form').scrollIntoView({ block: 'center' });
+}
+$('cm-reset').onclick = () => { editModel = null; $('cm-form').reset(); setSliders(0, 1.6); $('cm-reset').hidden = true; $('cm-save').textContent = 'Save model'; previewClear(); };
+function setSliders(r, h) { $('cm-rot').value = r; $('cm-h').value = h; $('cm-rot-out').textContent = r; $('cm-h-out').textContent = h; applyPreview(); }
+['cm-rot', 'cm-h'].forEach(id => $(id).addEventListener('input', () => { $('cm-rot-out').textContent = $('cm-rot').value; $('cm-h-out').textContent = $('cm-h').value; applyPreview(); }));
+$('cm-file').onchange = () => { const f = $('cm-file').files[0]; newModelFile = f || null; if (f) { if (!$('cm-name').value || $('cm-name').value === 'Cashier') $('cm-name').value = f.name.replace(/\.glb$/i, '').slice(0, 80); previewUrl(URL.createObjectURL(f)); } };
+$('cm-form').addEventListener('submit', async e => {
+  e.preventDefault(); const b = $('cm-save'); b.disabled = true;
+  try {
+    const fields = { name: $('cm-name').value.trim() || 'Cashier', rotate_y: Number($('cm-rot').value), height_m: Number($('cm-h').value) };
+    if (editModel && !newModelFile) { await api(`cashier_models?id=eq.${editModel.id}`, { method: 'PATCH', body: fields, prefer: 'return=minimal' }); say('Saved.'); }
+    else {
+      if (!newModelFile) throw new Error('Choose a .glb file first.');
+      if (newModelFile.size > 8 * 1048576) throw new Error('That file is over 8 MB. Make the model smaller (fewer polygons, smaller textures).');
+      const head = new Uint8Array(await newModelFile.slice(0, 4).arrayBuffer()); if (String.fromCharCode(...head) !== 'glTF') throw new Error('That is not a .glb file (binary glTF).');
+      const id = uuid(), path = `cashier/${id}.glb`;
+      await putFile(BUCKET, path, new Blob([newModelFile], { type: 'model/gltf-binary' }));
+      try { await api('cashier_models', { method: 'POST', body: { id, ...fields, path }, prefer: 'return=minimal' }); } catch (err) { await delFile(BUCKET, path); throw err; }
+      if (editModel) { await api(`cashier_models?id=eq.${editModel.id}`, { method: 'DELETE', prefer: 'return=minimal' }); await delFile(BUCKET, editModel.path); }
+      say('Model saved. Press “Use this one” to put it in the shop.');
+    }
+    $('cm-reset').click(); await reload();
+  } catch (err) { say('Could not save: ' + err.message); }
+  b.disabled = false;
+});
+
+// --- Live preview of the cashier, seen from the shop floor ---
+let three = null, pv = null;
+async function ensureThree() {
+  if (three) return three;
+  try { const T = await import('three'), { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'); three = { T, GLTFLoader }; } catch (e) { $('prev-note').textContent = 'The 3D preview could not load; you can still save the model.'; return null; }
+  return three;
+}
+async function previewUrl(url) {
+  const lib = await ensureThree(); if (!lib) return; const { T, GLTFLoader } = lib; const c = $('prev');
+  if (!pv) { const r = new T.WebGLRenderer({ canvas: c, antialias: true, alpha: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); const scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 3 / 4, 0.1, 50); cam.position.set(0, 1.0, 5.4); cam.lookAt(0, 0.9, 0);
+    scene.add(new T.HemisphereLight(0xffffff, 0xc9b99a, 1.6)); const sun = new T.DirectionalLight(0xffffff, 1.6); sun.position.set(2, 4, 4); scene.add(sun);
+    const floor = new T.Mesh(new T.CircleGeometry(1.2, 48), new T.MeshStandardMaterial({ color: 0xd9cfba })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+    pv = { r, scene, cam, holder: new T.Group(), model: null }; scene.add(pv.holder); }
+  $('prev-note').textContent = 'Loading the model…';
+  try {
+    const gltf = await new GLTFLoader().loadAsync(url); if (pv.model) pv.holder.remove(pv.model);
+    const m = gltf.scene, box = new T.Box3().setFromObject(m), size = box.getSize(new T.Vector3()); if (!(size.y > 0)) throw new Error('empty model');
+    pv.base = size.y; const wrap = new T.Group(); wrap.add(m); const bb = new T.Box3().setFromObject(m), ctr = bb.getCenter(new T.Vector3()); m.position.set(-ctr.x, -bb.min.y, -ctr.z); pv.model = wrap; pv.holder.add(wrap); pv.holder.position.z = 0; $('prev-note').textContent = 'This is the view from the shop floor: the front of the model should face you.'; applyPreview();
+  } catch (e) { $('prev-note').textContent = 'That model could not be shown: ' + e.message; }
+}
+function previewClear() { if (pv && pv.model) { pv.holder.remove(pv.model); pv.model = null; pv.r.render(pv.scene, pv.cam); } $('prev-note').textContent = ''; }
+function applyPreview() {
+  if (!pv || !pv.model) return; const h = Number($('cm-h').value), s = h / pv.base;
+  pv.model.scale.setScalar(s); pv.model.rotation.y = Number($('cm-rot').value) * Math.PI / 180;   // 0 = the model's own front (+Z) faces you, as it does in the shop
+  const w = $('prev').clientWidth || 300; pv.r.setSize(w, Math.round(w * 4 / 3), false); pv.r.render(pv.scene, pv.cam);
+}
+
+(async function load() {
+  try {
+    const res = await fetch('products.json', { cache: 'no-cache' }); if (!res.ok) throw new Error('products.json: HTTP ' + res.status);
+    const shop = (await res.json()).shop || {}; DB_URL = String(shop.supabase_url || '').trim().replace(/\/+$/, ''); DB_KEY = String(shop.supabase_key || '').trim();
+    if (!DB_URL || !DB_KEY) { notice('This page needs the shop’s database. Set "supabase_url" and "supabase_key" under "shop" in products.json first.'); return; }
+    try { session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { session = null; }
+    if (session && session.refresh_token) { try { await start(); } catch (e) { showSignIn(e.message); } } else showSignIn();
+  } catch (e) { notice('Could not load the shop data (' + e.message + '). Open this page from the live site or a local web server, not straight from a file.'); }
+})();
+</script>
+</body>
+</html>

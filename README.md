@@ -242,6 +242,16 @@ Prices in the list are starting points; each product's `reference.note` says
 whether it came from a store listing or is an estimate. Set your own prices
 before selling.
 
+## Picture of the week and the cashier (`gallery-admin.html`)
+
+A framed "Picture of the week" hangs on the side wall just before the checkout counter in the 3D shop (click it to see it large). The pictures and the cashier model live in the database, and the owner page `gallery-admin.html` manages them. Sign in with the same owner login as `products.html`.
+
+- **Pictures:** upload (resized to JPEG in your browser, location data removed), edit title/caption/credit, put one on the wall, take it off, delete. With nothing chosen the frame says "coming soon".
+- **Customer pictures:** at in-store checkout a customer may attach a picture (with a tick-box confirming it is theirs and may be shown). It goes to a private inbox bucket and is **never shown until you approve it** on the "Waiting for your OK" list. You also get an ntfy message. Limits: 3 MB per picture, 5 per hour per visitor, 40 per hour overall. "Tidy up" deletes inbox files that no row refers to (for example when a customer's upload succeeded but the submit did not).
+- **Cashier:** upload a `.glb` (up to 8 MB), set how far to turn it and its height, preview it, then "Use this one". Pick "built-in" to go back to the original cashier. Only upload models you have the right to use.
+- **One-time setup:** run `supabase-gallery.sql` in the Supabase SQL editor. It has already been applied to the live project. If you ever see the "one-time setup" banner on the page, the tables are missing.
+- The `potw_pictures` and `cashier_models` tables are readable only by the owner; the shop reads the current choice through the `wall_config()` function.
+
 ## Quantum spectra (`quantum.html`)
 
 A separate page, linked from nowhere in the shop, that computes the UV absorption spectrum of a small molecule **entirely in the visitor's browser** (a Web Worker; nothing is uploaded, no server).
