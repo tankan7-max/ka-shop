@@ -2034,6 +2034,103 @@ function startWorld(THREE) {
   // She breathes, glances at you when you are near and waves when you come close. To use your own character instead, put a .glb
   // file in the repository (for example images/cashier.glb) and set "cashier_model": "images/cashier.glb" under "shop" in
   // products.json; it replaces her. Use a model you made or have the right to show on a public site.
+  // A cartoon look for a cashier model that came from an MMD/Honkai-style skeleton (bones named 右腕, 右ひじ...): soft two-step shading with a cool
+  // shadow tint, a pale rim light and a thin outline, plus a wave when you come close. Other models are shown as they are.
+  // The shading is our own small shader in the spirit of the anime-game toon shaders; it needs no special textures.
+  const TOON_LIGHT = new THREE.Vector3(0.35, 0.75, -0.55).normalize();   // from the side the customers stand on
+  function toonMaterial(src) {
+    const m = new THREE.MeshBasicMaterial({ map: src.map, color: src.color, side: src.side, transparent: src.transparent, alphaTest: src.alphaTest, opacity: src.opacity });
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uLight = { value: TOON_LIGHT };
+      sh.vertexShader = 'varying vec3 vWN; varying vec3 vWP;\n' + sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
+        #ifdef USE_SKINNING
+          vec3 n0 = objectNormal;
+        #else
+          vec3 n0 = normal;
+        #endif
+        vWN = normalize(mat3(modelMatrix) * n0); vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+      sh.fragmentShader = 'uniform vec3 uLight; varying vec3 vWN; varying vec3 vWP;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+        vec3 N = normalize(vWN); if (!gl_FrontFacing) N = -N;
+        vec3 V = normalize(cameraPosition - vWP);
+        float nl = dot(N, uLight);
+        float lit = smoothstep(-0.02, 0.14, nl), deep = smoothstep(-0.55, -0.3, nl);
+        vec3 base = diffuseColor.rgb;
+        vec3 col = mix(base * vec3(0.58, 0.54, 0.76), base * vec3(0.8, 0.75, 0.9), deep);
+        col = mix(col, base * 1.04, lit);
+        float rim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.2) * smoothstep(-0.2, 0.35, nl);
+        col += rim * 0.32 * mix(vec3(1.0), base, 0.4);
+        outgoingLight = col;
+        #include <opaque_fragment>`);
+    };
+    return m;
+  }
+  function outlineMaterial(src) {
+    const m = new THREE.MeshBasicMaterial({ color: 0x3b2a30, map: src.map, side: THREE.BackSide, alphaTest: src.alphaTest, transparent: false });
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uWidth = { value: 0.0026 };
+      sh.vertexShader = 'uniform float uWidth;\n' + sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
+        #ifdef USE_SKINNING
+          vec3 n0 = objectNormal;
+        #else
+          vec3 n0 = normal;
+        #endif
+        float dd = length(cameraPosition - (modelMatrix * vec4(transformed, 1.0)).xyz);
+        transformed += normalize(n0) * uWidth * dd;`);
+    };
+    return m;
+  }
+  function anime(root, scale, g) {
+    const B = n => root.getObjectByName(n);
+    const need = ['右腕', '右ひじ', '右手首', '左腕', '左ひじ', '左手首'].map(B);
+    if (need.some(b => !b || !b.isBone)) return null;
+    const meshes = []; root.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
+    if (!meshes.length) return null;
+    meshes.forEach(sm => {
+      sm.frustumCulled = false; const src = sm.material;
+      const toon = Array.isArray(src) ? src.map(toonMaterial) : toonMaterial(src); sm.material = toon;
+      const ol = new THREE.SkinnedMesh(sm.geometry, Array.isArray(src) ? src.map(outlineMaterial) : outlineMaterial(src)); ol.frustumCulled = false; ol.renderOrder = -1;
+      sm.parent.add(ol); ol.bind(sm.skeleton, sm.bindMatrix);
+    });
+    root.updateMatrixWorld(true);
+    const rest = new Map(); [...need, B('頭'), B('首')].forEach(b => b && rest.set(b, b.quaternion.clone()));
+    const wp = b => b.getWorldPosition(new THREE.Vector3()), pq = new THREE.Quaternion(), cq = new THREE.Quaternion(), dq = new THREE.Quaternion(), rq = new THREE.Quaternion();
+    // Turn bone `b` so that the line from it to `tip` points along `dir` (given in the model's own frame, +Z toward the customer).
+    function aim(b, tip, dir) {
+      tip.updateWorldMatrix(true, false); root.getWorldQuaternion(rq);
+      const cur = wp(tip).sub(wp(b)).normalize(), want = dir.clone().normalize().applyQuaternion(rq);
+      dq.setFromUnitVectors(cur, want); b.getWorldQuaternion(cq); cq.premultiply(dq);
+      b.parent.getWorldQuaternion(pq); b.quaternion.copy(pq.invert().multiply(cq));
+    }
+    const sides = [['右', 1], ['左', -1]].map(([n, _]) => ({ arm: B(n + '腕'), elbow: B(n + 'ひじ'), wrist: B(n + '手首') }));
+    sides.forEach(s => { s.sx = Math.sign(wp(s.arm).sub(wp(B('首'))).x) || 1; });   // which way is "out" for this arm
+    const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+    // two poses per arm, found once: resting (hanging a little away from the body) and waving (up and out)
+    sides.forEach(s => {
+      const keep = [s.arm, s.elbow].map(b => b.quaternion.clone());
+      aim(s.arm, s.elbow, V3(s.sx * 0.3, -0.95, 0.05)); aim(s.elbow, s.wrist, V3(s.sx * 0.1, -0.9, 0.35)); s.idle = [s.arm.quaternion.clone(), s.elbow.quaternion.clone()];
+      s.arm.quaternion.copy(keep[0]); s.elbow.quaternion.copy(keep[1]);
+    });
+    // Long sleeves: the bones that the original program moves with physics. We make them hang down like cloth, with a small sway.
+    const sleeves = sides.map(s => { const list = [], walk = b => { const kids = b.children.filter(c => c.isBone); if (kids.length && b.name !== s.arm.name) list.push([b, kids[0]]); kids.forEach(walk); }; const root0 = B((s.sx === sides[0].sx ? '右' : '左') + '袖親'); if (root0) walk(root0); return list; });
+    const wave = sides[0]; let w = 0, look = 0;
+    return (t, dt, d) => {
+      w += ((d < 3.6 ? 1 : 0) - w) * (1 - Math.exp(-dt * 6));
+      sides.forEach(s => { s.arm.quaternion.copy(s.idle[0]); s.elbow.quaternion.copy(s.idle[1]); });
+      const sw = Math.sin(t * 8);
+      if (w > 0.01) {
+        const a0 = wave.arm.quaternion.clone(), e0 = wave.elbow.quaternion.clone();
+        aim(wave.arm, wave.elbow, V3(wave.sx * 0.75, 0.55, 0.15)); aim(wave.elbow, wave.wrist, V3(wave.sx * (0.12 + 0.55 * sw * w), 1, 0.25));
+        const a1 = wave.arm.quaternion.clone(), e1 = wave.elbow.quaternion.clone();
+        wave.arm.quaternion.copy(a0).slerp(a1, w); wave.elbow.quaternion.copy(e0).slerp(e1, w);
+      }
+      root.updateMatrixWorld(true);
+      sleeves.forEach((list, si) => list.forEach(([b, tip], i) => { b.quaternion.copy(rest.get(b) || (rest.set(b, b.quaternion.clone()), b.quaternion)); }));
+      sleeves.forEach((list, si) => list.forEach(([b, tip], i) => aim(b, tip, V3(sides[si].sx * 0.06 * Math.sin(t * 2.2 + i * 0.5), -1, 0.1 + 0.05 * Math.sin(t * 1.7 + i)))));
+      const head = B('頭'), neck = B('首'), r0 = rest.get(head);
+      if (head && r0) { const rel = Math.atan2(pos.x - g.position.x, pos.z - g.position.z) - Math.PI, want = d < 7 ? Math.max(-0.5, Math.min(0.5, Math.atan2(Math.sin(rel), Math.cos(rel)))) : 0; look += (want - look) * (1 - Math.exp(-dt * 4)); head.quaternion.copy(r0).multiply(dq.setFromAxisAngle(V3(0, 1, 0), look * -1)); }
+      dirty = Math.max(dirty, 2);
+    };
+  }
   const cashier = (() => {
     const g = new THREE.Group(); g.position.set(counter.position.x - 0.55, 0, counter.position.z + 0.78); g.rotation.y = Math.PI; scene.add(g);
     const skin = std(0xf2c9a8, { roughness: 0.7 }), hair = std(0x2b2f4a), shirt = std(0xf6f3ea), apron = std(0x2a9d8f), trouser = std(0x2d3340), dark = new THREE.MeshBasicMaterial({ color: 0x1d2327 }), ribbon = std(0xf4a261);
@@ -2056,7 +2153,7 @@ function startWorld(THREE) {
       update(t, dt) {
         const dx = pos.x - g.position.x, dz = pos.z - g.position.z, d = Math.hypot(dx, dz);
         if (d > 9) return false;
-        if (st.model) { st.model.position.y = Math.sin(t * 1.6) * 0.006; return true; }
+        if (st.model) { st.model.position.y = Math.sin(t * 1.6) * 0.006; if (st.anim) st.anim(t, dt, d); return true; }
         body.scale.y = 1 + Math.sin(t * 1.6) * 0.012;
         const rel = Math.atan2(dx, dz) - Math.PI, want = d < 7 ? Math.max(-0.6, Math.min(0.6, Math.atan2(Math.sin(rel), Math.cos(rel)))) : 0;
         st.look += (want - st.look) * (1 - Math.exp(-dt * 4)); head.rotation.y = st.look; head.rotation.x = Math.sin(t * 0.8) * 0.02;
@@ -2065,13 +2162,19 @@ function startWorld(THREE) {
         return true;
       },
       useModel(gltf, opt = {}) {
-        const m = gltf.scene, box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3());
+        st.anim = null;
+        const m = gltf.scene; m.updateMatrixWorld(true); m.traverse(o => { if (o.isSkinnedMesh) { o.skeleton.update(); o.computeBoundingBox(); } });   // measure the posed body, not the unposed vertices
+        const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3());
         if (!(size.y > 0)) throw new Error('empty model');
         const k = Math.min(3, Math.max(0.5, +opt.height_m || 1.6)) / size.y; m.scale.setScalar(k); box.setFromObject(m);
         const c = box.getCenter(new THREE.Vector3()); m.position.set(-c.x, -box.min.y, -c.z);
         const holder = new THREE.Group(); holder.add(m); holder.rotation.y = (+opt.rotate_y || 0) * Math.PI / 180;   // turn a model whose front is not +Z
-        m.traverse(o => { if (o.isMesh) { o.userData.checkout = true; clickable.push(o); } });
         g.children.slice().forEach(ch => { g.remove(ch); ch.traverse(o => { const i = clickable.indexOf(o); if (i >= 0) clickable.splice(i, 1); }); });
+        const rig = anime(m, k, g);
+        if (rig) {   // a skinned model: clicking uses a simple invisible box, because testing 50,000 moving triangles on every mouse move is too slow
+          const hit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.7, 0.5), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.85; hit.userData.checkout = true; holder.add(hit); clickable.push(hit);
+          st.anim = rig;
+        } else m.traverse(o => { if (o.isMesh) { o.userData.checkout = true; clickable.push(o); } });
         g.add(holder); st.model = holder; dirty = Math.max(dirty, 2);
       } };
   })();
