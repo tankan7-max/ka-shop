@@ -2112,7 +2112,7 @@ function startWorld(THREE) {
     });
     // Long sleeves: the bones that the original program moves with physics. We make them hang down like cloth, with a small sway.
     const sleeves = sides.map(s => { const list = [], walk = b => { const kids = b.children.filter(c => c.isBone); if (kids.length && b.name !== s.arm.name) list.push([b, kids[0]]); kids.forEach(walk); }; const root0 = B((s.sx === sides[0].sx ? '右' : '左') + '袖親'); if (root0) walk(root0); return list; });
-    const wave = sides[0]; let w = 0, look = 0;
+    const wave = sides[0], holder = root.parent, baseYaw = holder.rotation.y; let w = 0, look = 0, turn = 0;
     return (t, dt, d) => {
       w += ((d < 3.6 ? 1 : 0) - w) * (1 - Math.exp(-dt * 6));
       sides.forEach(s => { s.arm.quaternion.copy(s.idle[0]); s.elbow.quaternion.copy(s.idle[1]); });
@@ -2126,8 +2126,10 @@ function startWorld(THREE) {
       root.updateMatrixWorld(true);
       sleeves.forEach((list, si) => list.forEach(([b, tip], i) => { b.quaternion.copy(rest.get(b) || (rest.set(b, b.quaternion.clone()), b.quaternion)); }));
       sleeves.forEach((list, si) => list.forEach(([b, tip], i) => aim(b, tip, V3(sides[si].sx * 0.06 * Math.sin(t * 2.2 + i * 0.5), -1, 0.1 + 0.05 * Math.sin(t * 1.7 + i)))));
-      const head = B('頭'), neck = B('首'), r0 = rest.get(head);
-      if (head && r0) { const rel = Math.atan2(pos.x - g.position.x, pos.z - g.position.z) - Math.PI, want = d < 7 ? Math.max(-0.5, Math.min(0.5, Math.atan2(Math.sin(rel), Math.cos(rel)))) : 0; look += (want - look) * (1 - Math.exp(-dt * 4)); head.quaternion.copy(r0).multiply(dq.setFromAxisAngle(V3(0, 1, 0), look * -1)); }
+      // She turns her whole body to face you (and goes back to the front when nobody is near), so she never has her back to a customer.
+      const dx = pos.x - g.position.x, dz = pos.z - g.position.z, face = Math.atan2(dx, dz) - g.rotation.y - baseYaw, want = d < 9 ? face : 0;
+      const gap = Math.atan2(Math.sin(want - turn), Math.cos(want - turn)); turn += gap * (1 - Math.exp(-dt * 3.5));
+      holder.rotation.y = baseYaw + turn;
       dirty = Math.max(dirty, 2);
     };
   }
