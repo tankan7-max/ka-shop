@@ -242,6 +242,10 @@ Prices in the list are starting points; each product's `reference.note` says
 whether it came from a store listing or is an estimate. Set your own prices
 before selling.
 
+## Door posters
+
+The two door gods on the shop door are `images/door-god-left.jpg` and `images/door-god-right.jpg` (left and right as you face the door from inside the shop). To change them, replace the files with pictures of the same tall shape.
+
 ## Picture of the week and the cashier (`gallery-admin.html`)
 
 A framed "Picture of the week" hangs on the side wall just before the checkout counter in the 3D shop (click it to see it large). The pictures and the cashier model live in the database, and the owner page `gallery-admin.html` manages them. Sign in with the same owner login as `products.html`.
