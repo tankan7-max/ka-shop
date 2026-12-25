@@ -1546,6 +1546,15 @@ function startWorld(THREE) {
   });
   const doorGlass = plane(DOOR * 2, HEAD, glassMat); doorGlass.position.set(0, HEAD / 2, HALF_D); scene.add(doorGlass);
   const doorMid = new THREE.Mesh(new THREE.BoxGeometry(0.06, HEAD, 0.1), frameDark); doorMid.position.set(0, HEAD / 2, HALF_D); scene.add(doorMid);
+  // Door gods: one poster on each door panel, left and right as you face the door from inside (+x is on your left there).
+  // Nothing is added until a picture has loaded, so a missing file just leaves the plain glass.
+  [['images/door-god-left.jpg', 1], ['images/door-god-right.jpg', -1]].forEach(([url, side]) => {
+    new THREE.TextureLoader().load(url, tex => {
+      tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
+      const h = 2.36, poster = new THREE.Mesh(new THREE.PlaneGeometry(h * tex.image.width / tex.image.height, h), new THREE.MeshBasicMaterial({ map: tex }));
+      poster.position.set(side * (DOOR / 2 + 0.015), HEAD / 2, HALF_D - 0.02); poster.rotation.y = Math.PI; scene.add(poster); redraw();
+    }, undefined, () => console.info('A door poster could not be loaded; leaving the glass plain.'));
+  });
   const doormat = plane(DOOR * 2, 1.2, std(0x3e4a4f, { roughness: 1 })); doormat.rotation.x = -Math.PI / 2; doormat.position.set(0, 0.005, HALF_D - 0.8); scene.add(doormat);
   // The street outside, seen through the windows.
   const street = plane(90, 26, flat(canvasTexture(1024, 296, (ctx, w, h) => {
