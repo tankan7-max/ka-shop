@@ -1581,6 +1581,31 @@ function startWorld(THREE) {
     }
   const storeSign = plane(5.2, 0.62, flat(signTexture(SHOP.name, '#2a9d8f', 1024, 122)));
   storeSign.position.set(0, 3.45, -HALF_D + 0.08); scene.add(storeSign);   // high enough that the Aisle 1 signpost no longer clips it from the entrance
+  // The owner's portrait: gold frame, red drape and brass plaque on the bare strip of back wall under the shop sign, leaning forward a little.
+  new THREE.TextureLoader().load('images/ka-portrait.jpg', tex => {
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
+    const g = new THREE.Group(); g.position.set(0.2, 0, -HALF_D + 0.07); scene.add(g);
+    const add = (geo, material, x, y, z, to = g) => { const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); to.add(m); return m; };
+    const gold = std(0xd9a62e, { roughness: 0.35, metalness: 0.25 }), goldDark = std(0x9a6d14, { roughness: 0.5 });
+    const drape = canvasTexture(256, 768, (ctx, w, h) => {
+      for (let x = 0; x < w; x++) { const v = Math.sin(x / w * Math.PI * 14) * 0.5 + 0.5; ctx.fillStyle = `rgb(${120 + v * 75}, ${8 + v * 14}, ${18 + v * 14})`; ctx.fillRect(x, 0, 1, h); }
+      ctx.fillStyle = '#e0b040'; ctx.fillRect(0, h - 34, w, 10); for (let x = 0; x < w; x += 6) ctx.fillRect(x, h - 24, 3, 24);
+    });
+    add(new THREE.PlaneGeometry(1.0, 2.9), flat(drape), 0, 1.62, 0.012);
+    const frame = new THREE.Group(); frame.position.set(0, 2.38, 0.14); frame.rotation.x = 0.13; g.add(frame);
+    const PW = 0.74, PH = PW * tex.image.height / tex.image.width;
+    add(new THREE.BoxGeometry(PW + 0.2, PH + 0.2, 0.05), gold, 0, 0, 0, frame);
+    add(new THREE.BoxGeometry(PW + 0.07, PH + 0.07, 0.054), goldDark, 0, 0, 0.001, frame);
+    add(new THREE.PlaneGeometry(PW, PH), new THREE.MeshBasicMaterial({ map: tex }), 0, 0, 0.031, frame);
+    const plaque = canvasTexture(1024, 330, (ctx, w, h) => {
+      const b = ctx.createLinearGradient(0, 0, w, h); b.addColorStop(0, '#f3d27a'); b.addColorStop(0.5, '#d9a62e'); b.addColorStop(1, '#f0cc6c'); ctx.fillStyle = b; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#6b4a08'; ctx.lineWidth = 8; ctx.strokeRect(18, 18, w - 36, h - 36); ctx.fillStyle = '#3a2503'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '800 92px Georgia, "Times New Roman", serif'; ctx.fillText('KA', w / 2, 82); ctx.font = '700 66px Georgia, "Times New Roman", serif'; ctx.fillText('Supreme Leader of Snacks', w / 2, 172); ctx.font = 'italic 50px Georgia, "Times New Roman", serif'; ctx.fillText('Eternal Provider of Pringles', w / 2, 252);
+    });
+    add(new THREE.PlaneGeometry(0.9, 0.29), flat(plaque), 0, 1.58, 0.05);
+    add(new THREE.BoxGeometry(0.5, 0.035, 0.06), new THREE.MeshBasicMaterial({ color: 0xfff1c4 }), 0, 3.03, 0.3); add(new THREE.BoxGeometry(0.03, 0.03, 0.28), goldDark, 0, 3.05, 0.15);
+    redraw();
+  }, undefined, () => console.info('The portrait could not be loaded; leaving the back wall bare.'));
 
   // -------------------------------------------------------------------------
   // Shelf units and products.
