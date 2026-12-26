@@ -16,6 +16,7 @@ It is one web page (`virtual-snack-shop.html`) plus one product list
 | `index.html` | Sends visitors of the folder's web address on to the shop page. |
 | `inventory.json` | Stock on hand per product id. `0` means out of stock. |
 | `inventory.html` | Stock manager page: change quantities, record orders, download the updated `inventory.json`. |
+| `delivery.html`, `supabase-delivery.sql` | Packing and delivery page (owner only): takes each order from *Check payment* to *Delivered*. See *Packing and delivery* below. |
 | `products.html` | Product manager page (needs the Supabase database): add, edit, hide or delete products, upload pack photos and 3D models. |
 | `vendor/` | A copy of the 3D library (three.js 0.160, MIT licence, see `vendor/LICENSE-three.txt`) and its 3D-model loader, so the shop loads nothing from public CDNs and works offline. The page falls back to unpkg / jsDelivr only if this folder is missing. |
 | `tools/check-shop.mjs` | A walkability and speed check for the 3D shop (see *Checking the shop* below). |
@@ -241,6 +242,16 @@ python sync-products.py
 Prices in the list are starting points; each product's `reference.note` says
 whether it came from a store listing or is an estimate. Set your own prices
 before selling.
+
+## Packing and delivery (`delivery.html`)
+
+Sign in with the same owner login as `inventory.html`. Every order moves through five stages: **Check payment → To pack → Ready to go → Out for delivery → Delivered**.
+
+- **Check payment** shows orders customers have sent. *Paid, take off stock* does the same as the button on the stock page, so use either one.
+- **To pack** has a tick-box per item, and a pick list on top adds up everything still to be taken off the shelf.
+- **Paste WhatsApp order**: addresses only ever arrive in the customer's WhatsApp message, never in the database by themselves. Paste the whole message and the page finds the order by its reference and fills in name, address and note. Orders it does not know (thrift orders, or ones agreed in a chat) are added by hand; stock is not changed for those.
+- *Copy update* copies a short "packed / on its way / delivered" message for the customer's chat; *Map* opens the address in Google Maps.
+- Names, addresses and notes are erased 7 days after delivery, the next time the page is opened. The table (`supabase-delivery.sql`, already applied to the live database) can only be read by the shop owner.
 
 ## Door posters
 

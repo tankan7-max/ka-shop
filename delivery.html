@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Packing and delivery — Virtual Snack Shop</title>
+<style>
+  :root { --ink: #1d2327; --muted: #5f6b70; --line: #dfe5e4; --brand: #228174; --brand-dark: #1a6a60; --danger: #b3261e; --warn: #9a5b00; --bg: #f4f7f6; --card: #fff; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, button { touch-action: manipulation; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.45; }
+  header { background: var(--brand); color: #fff; padding: 16px 20px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 0; font-size: 14px; }
+  header a { color: #fff; }
+  main { max-width: 1400px; margin: 0 auto; padding: 16px 16px 90px; }
+  button, input, textarea { font: inherit; color: inherit; }
+  button, .btn { cursor: pointer; border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 8px 14px; min-height: 44px; color: inherit; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; }
+  button.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 700; }
+  button.primary:hover { background: var(--brand-dark); }
+  button.quiet, .btn.quiet { border-color: transparent; background: transparent; color: var(--brand-dark); padding: 8px 10px; font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  :is(button, input, textarea, summary, a):focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  header :focus-visible { outline-color: #fff; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 0 0 12px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .bar .grow { flex: 1 1 160px; color: var(--muted); font-size: 14px; }
+  #notice { background: #fdecea; border-color: #f5c6c2; color: #7a1f1a; }
+  #older { background: #fff8e1; border-color: #ffe082; }
+  #signin { max-width: 420px; }
+  label { display: block; font-weight: 600; margin-top: 10px; }
+  input:not([type="checkbox"]), textarea { display: block; width: 100%; margin-top: 4px; padding: 10px; font-size: 16px; font-weight: 400; border: 1px solid #b9c4c2; border-radius: 10px; background: #fff; }
+  textarea { resize: vertical; }
+  .error { color: var(--danger); font-weight: 600; min-height: 20px; margin: 8px 0 0; }
+  summary { cursor: pointer; font-weight: 700; min-height: 28px; }
+  #pick ul { margin: 8px 0 0; padding: 0; list-style: none; columns: 260px; }
+  #pick li { padding: 3px 0; break-inside: avoid; }
+  #pick b { display: inline-block; min-width: 44px; }
+  /* Phones: one stage at a time, picked with the tabs. Wide screens: all stages side by side. */
+  #tabs { display: flex; gap: 6px; overflow-x: auto; padding: 4px 4px 10px; margin: 0 -4px; }
+  #tabs button { flex: 0 0 auto; border-radius: 999px; padding: 6px 14px; }
+  #tabs button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 700; }
+  .stage { display: none; } .stage.on { display: block; }
+  .stage h2 { display: none; font-size: 16px; margin: 0 0 8px; }
+  .empty { color: var(--muted); padding: 18px 4px; }
+  @media (min-width: 1000px) {
+    #tabs { display: none; }
+    #board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: start; }
+    .stage { display: block; background: #e8eeec; border-radius: 14px; padding: 12px; min-height: 180px; }
+    .stage h2 { display: block; }
+    #stage-done { grid-column: 1 / -1; min-height: 0; }
+    #stage-done .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 14px; }
+  }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+  .card .top { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; }
+  .card .ref { overflow-wrap: anywhere; }
+  .meta { color: var(--muted); font-size: 14px; }
+  .paid { color: var(--brand-dark); font-weight: 700; } .late { color: var(--danger); font-weight: 700; } .unpaid { color: var(--warn); font-weight: 700; }
+  .items { list-style: none; margin: 8px 0; padding: 0; }
+  .items label { display: flex; gap: 10px; align-items: center; margin: 0; padding: 6px 0; min-height: 40px; font-weight: 400; cursor: pointer; }
+  .items input { width: 22px; height: 22px; flex: none; accent-color: var(--brand); }
+  .items input:checked + span { color: var(--muted); text-decoration: line-through; }
+  .items .plain { padding: 2px 0; }
+  .to { background: var(--bg); border-radius: 10px; padding: 8px 10px; margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; }
+  .to.none { color: var(--warn); }
+  .acts { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .acts .primary { flex: 1 1 100%; margin-bottom: 2px; }
+  dialog { border: 0; border-radius: 16px; padding: 18px; width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; color: inherit; }
+  dialog::backdrop { background: rgba(15, 25, 25, .5); }
+  dialog h2 { margin: 0 0 4px; font-size: 19px; }
+  dialog .acts { margin-top: 14px; gap: 8px; }
+  #toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 10px 8px 16px; border-radius: 12px; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 24px); }
+  #toast button { background: transparent; border-color: rgba(255,255,255,.5); min-height: 38px; }
+  body.locked main > :not(#signin):not(#notice) { display: none !important; }
+</style>
+</head>
+<body class="locked">
+<header>
+  <h1>Packing and delivery</h1>
+  <p><a href="./virtual-snack-shop.html">← Back to the shop</a> · <a href="./inventory.html">Stock</a> · <a href="./products.html">Products</a> · <a href="./thrift-admin.html">Thrift stock</a></p>
+</header>
+<main>
+  <div id="notice" class="panel" role="alert" hidden></div>
+  <form id="signin" class="panel" hidden>
+    <b>Sign in to see the orders</b>
+    <label>Email<input id="signin-email" type="email" autocomplete="username" required></label>
+    <label>Password<input id="signin-password" type="password" autocomplete="current-password" required></label>
+    <p id="signin-error" class="error" role="alert"></p>
+    <button class="primary" type="submit">Sign in</button>
+  </form>
+
+  <div class="bar">
+    <button id="paste" class="primary" type="button">Paste WhatsApp order</button>
+    <span id="updated" class="grow"></span>
+    <button id="signout" type="button" class="quiet">Sign out</button>
+  </div>
+  <div id="older" class="panel" hidden><span id="older-text"></span> <button id="older-done" type="button">Mark them as delivered</button></div>
+  <details id="pick" class="panel" hidden><summary id="pick-title"></summary><ul id="pick-list"></ul></details>
+  <div id="tabs" role="group" aria-label="Stage"></div>
+  <div id="board"></div>
+</main>
+
+<dialog id="edit" aria-labelledby="edit-title">
+  <form id="edit-form">
+    <h2 id="edit-title"></h2>
+    <p id="edit-help" class="meta" style="margin:0"></p>
+    <label>Customer’s message<textarea id="edit-paste" rows="4" placeholder="Paste the whole WhatsApp message. It fills in the boxes below."></textarea></label>
+    <label id="edit-items-row">Items, one per line<textarea id="edit-items" rows="3" placeholder="2 × Pringles Original (small)"></textarea></label>
+    <label>Name<input id="edit-name" maxlength="200" autocomplete="off"></label>
+    <label>Deliver to<textarea id="edit-address" rows="2" maxlength="1000"></textarea></label>
+    <label>Note<textarea id="edit-note" rows="2" maxlength="2000"></textarea></label>
+    <label>Deliver on (optional)<input id="edit-date" type="date"></label>
+    <p id="edit-error" class="error" role="alert"></p>
+    <div class="acts"><button class="primary" type="submit">Save</button><button id="edit-cancel" type="button">Cancel</button></div>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden><span id="toast-text"></span><button id="toast-undo" type="button">Undo</button></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k !== null && k !== undefined && k !== '')); return n; };
+const money = v => 'S$' + Number(v || 0).toFixed(2);
+const KEEP_DAYS = 7;      // names, addresses and notes are erased this long after delivery
+const DAY = 86400000;
+const STAGES = [
+  { id: 'pay', name: 'Check payment', next: 'Paid, take off stock', empty: 'No orders are waiting for payment.' },
+  { id: 'pack', name: 'To pack', next: 'Packed', to: 'ready', empty: 'Nothing to pack.' },
+  { id: 'ready', name: 'Ready to go', next: 'Out for delivery', to: 'out', back: 'pack', empty: 'No packed orders are waiting.' },
+  { id: 'out', name: 'Out for delivery', next: 'Delivered', to: 'done', back: 'ready', empty: 'Nothing is out for delivery.' },
+  { id: 'done', name: 'Delivered', back: 'out', empty: 'Delivered orders show up here.' },
+];
+const stageOf = id => STAGES.find(s => s.id === id);
+let DB_URL = '', DB_KEY = '', session = null, timer = 0, cards = [], tab = null, editing = null, orders = [], rows = [];
+
+// --- Sign-in (the same owner login, and the same saved session, as the other owner pages). ---
+const SESSION_KEY = 'virtual-snack-shop-owner-session';
+function keepSession(s) { session = s; try { if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY); } catch (e) {} }
+async function authCall(grant, body) {
+  const res = await fetch(`${DB_URL}/auth/v1/token?grant_type=${grant}`, { method: 'POST', headers: { apikey: DB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok || !d.access_token) throw new Error(d.msg || d.error_description || d.message || 'Sign-in failed.');
+  keepSession({ access_token: d.access_token, refresh_token: d.refresh_token, expires_at: Date.now() + (d.expires_in || 3600) * 1000, email: (d.user && d.user.email) || '' });
+}
+async function accessToken() {
+  if (!session) throw new Error('Please sign in.');
+  if (session.expires_at - Date.now() < 60000) {
+    try { await authCall('refresh_token', { refresh_token: session.refresh_token }); }
+    catch (e) { showSignIn('Please sign in again.'); throw new Error('Please sign in again.'); }
+  }
+  return session.access_token;
+}
+async function api(path, { method = 'GET', body, prefer } = {}) {
+  const token = await accessToken();
+  const res = await fetch(`${DB_URL}/rest/v1/${path}`, { method, headers: { apikey: DB_KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', ...(prefer ? { Prefer: prefer } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (res.status === 401) { showSignIn('Please sign in again.'); throw new Error('Please sign in again.'); }
+  const text = await res.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch (e) {}
+  if (!res.ok) throw new Error((data && (data.message || data.msg)) || 'HTTP ' + res.status);
+  return data;
+}
+function showSignIn(message = '') {
+  clearInterval(timer); keepSession(null); cards = []; orders = []; rows = []; if ($('edit').open) $('edit').close();
+  $('toast').hidden = true; $('board').textContent = ''; $('pick-list').textContent = '';
+  document.body.classList.add('locked'); $('signin').hidden = false; $('signin-error').textContent = message;
+}
+$('signin').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('signin').querySelector('button'); btn.disabled = true; $('signin-error').textContent = '';
+  try { await authCall('password', { email: $('signin-email').value.trim(), password: $('signin-password').value }); $('signin-password').value = ''; await start(); }
+  catch (err) { showSignIn(err.message); }
+  btn.disabled = false;
+});
+$('signout').onclick = async () => {
+  try { await fetch(`${DB_URL}/auth/v1/logout`, { method: 'POST', headers: { apikey: DB_KEY, Authorization: 'Bearer ' + session.access_token } }); } catch (e) {}
+  showSignIn();
+};
+async function start() {
+  const mine = await api('admins?select=user_id');
+  if (!mine || !mine.length) throw new Error('This login works, but it is not set up as the shop owner yet.');
+  // Forget customers' details some days after their order was delivered.
+  const old = encodeURIComponent(new Date(Date.now() - KEEP_DAYS * DAY).toISOString());
+  try { await api(`deliveries?stage=eq.done&stage_at=lt.${old}&or=(name.neq.,address.neq.,note.neq.)`, { method: 'PATCH', prefer: 'return=minimal', body: { name: '', address: '', note: '' } }); } catch (e) { console.warn('Could not tidy old details:', e); }
+  await refresh();
+  document.body.classList.remove('locked'); $('signin').hidden = true;
+  clearInterval(timer); timer = setInterval(() => { if (!document.hidden && session) quietRefresh(); }, 20000);
+}
+const quietRefresh = () => refresh().catch(e => { $('updated').textContent = 'Could not refresh: ' + e.message; });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && session && !document.body.classList.contains('locked')) quietRefresh(); });
+
+// --- Orders + how far each one is. An order's payment is decided in the orders table; everything after that in deliveries. ---
+let busy = 0, asked = 0, queue = Promise.resolve();
+async function refresh() {
+  const mine = ++asked;
+  const [o, r] = await Promise.all([
+    api('orders?select=ref,status,paid_claimed,total,created_at,decided_at,order_items(product_id,name,qty)&order=created_at.desc&limit=300'),
+    api('deliveries?select=*&order=created_at.desc&limit=500'),
+  ]);
+  if (mine !== asked || busy) return;      // a newer read, or a change of yours, is on its way
+  orders = o || []; rows = r || []; build(); draw();
+  $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+function build() {
+  const byRef = new Map(rows.map(r => [r.ref, r])), seen = new Set();
+  cards = [];
+  orders.forEach(o => {
+    const r = byRef.get(o.ref); if (r && r.by_hand) return;
+    seen.add(o.ref);
+    // Not sent yet or let go: only of interest when you have pasted the customer's message for it.
+    if (o.status !== 'sent' && o.status !== 'confirmed' && !r) return;
+    cards.push({ ref: o.ref, stage: o.status === 'confirmed' ? (r && r.stage !== 'pay' ? r.stage : 'pack') : 'pay', order: o, row: r || {}, total: o.total, at: o.decided_at || o.created_at,
+      items: (o.order_items || []).map(i => ({ key: i.product_id, name: i.name || i.product_id, qty: i.qty })) });
+  });
+  rows.forEach(r => { if (!seen.has(r.ref)) cards.push({ ref: r.ref, stage: r.stage, order: null, row: r, total: r.total, at: r.created_at, items: (r.items || []).map((i, n) => ({ key: n + ':' + i.name, name: String(i.name), qty: Number(i.qty) || 1 })) }); });
+  const day = c => c.row.deliver_on || '9999';
+  cards.sort((a, b) => a.stage === 'done' && b.stage === 'done' ? new Date(b.row.stage_at || b.at) - new Date(a.row.stage_at || a.at) : day(a).localeCompare(day(b)) || new Date(a.at) - new Date(b.at));
+}
+// Save something about an order (its row is made the first time).
+async function put(card, change) {
+  busy++;
+  const before = queue; let free; queue = new Promise(ok => { free = ok; }); await before;     // one at a time, in the order you did them
+  try {
+    const r = await api('deliveries?on_conflict=ref', { method: 'POST', prefer: 'resolution=merge-duplicates,return=representation', body: { ref: card.ref, ...change } });
+    if (busy === 1) rows = [r[0], ...rows.filter(x => x.ref !== card.ref)];     // with more on the way, what is on the screen is newer than this answer
+    else Object.assign(rows.find(x => x.ref === card.ref) || (rows.unshift(r[0]), {}), change);
+    asked++;
+  } finally { busy--; free(); }
+}
+const problem = e => { $('notice').textContent = 'That did not save: ' + e.message; $('notice').hidden = false; quietRefresh(); };
+async function move(card, to, undoable = true) {
+  const from = card.stage; $('notice').hidden = true;
+  await put(card, { stage: to, stage_at: new Date().toISOString() }); build(); draw();
+  toast(`${card.ref}: ${stageOf(to).name}`, undoable ? () => move({ ...card, stage: to }, from, false) : null);
+}
+async function decide(card, action) {
+  if (!card.order) { if (action === 'confirm') return move(card, 'pack'); return remove(card); }
+  const q = action === 'confirm' ? `Have you seen ${money(card.total)} for ${card.ref} in your bank? Its snacks are then taken off the stock.` : `Cancel ${card.ref} and put its snacks back on sale?`;
+  if (!confirm(q)) return;
+  const r = await api('rpc/decide_order', { method: 'POST', body: { p_ref: card.ref, p_action: action } });
+  if (r && !r.ok && !(action === 'release' && r.status === 'released')) { $('notice').textContent = `${card.ref} has already been dealt with.`; $('notice').hidden = false; }
+  else if (action === 'release' && card.row.ref) await api(`deliveries?ref=eq.${encodeURIComponent(card.ref)}`, { method: 'DELETE', prefer: 'return=minimal' });
+  await refresh();
+}
+async function remove(card) {
+  if (!confirm(`Delete ${card.ref}? This cannot be undone.`)) return;
+  await api(`deliveries?ref=eq.${encodeURIComponent(card.ref)}`, { method: 'DELETE', prefer: 'return=minimal' }); await refresh();
+}
+
+// --- Drawing ---
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const niceDay = s => new Date(s + 'T00:00').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+const ago = t => { const m = Math.max(0, Math.round((Date.now() - new Date(t)) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : m < 2880 ? 'yesterday' : `${Math.round(m / 1440)} days ago`; };
+const isOld = c => c.stage === 'pack' && c.order && !c.row.ref && Date.now() - new Date(c.at) > 7 * DAY;
+function run(btn, work) { return async () => { btn.disabled = true; try { await work(); } catch (e) { problem(e); } btn.disabled = false; }; }
+function button(text, className, work) { const b = el('button', { type: 'button', textContent: text, className }); b.onclick = run(b, work); return b; }
+function draw() {
+  const count = Object.fromEntries(STAGES.map(s => [s.id, cards.filter(c => c.stage === s.id).length]));
+  if (!tab) tab = (STAGES.find(s => count[s.id] && s.id !== 'done') || STAGES[1]).id;
+  const todo = count.pay + count.pack + count.ready + count.out;
+  document.title = (todo ? `(${todo}) ` : '') + 'Packing and delivery — Virtual Snack Shop';
+  const keep = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : '';
+  $('tabs').replaceChildren(...STAGES.map(s => { const b = el('button', { type: 'button', textContent: s.id === 'done' ? s.name : `${s.name} (${count[s.id]})`, onclick: () => { tab = s.id; draw(); } }); b.dataset.key = 'tab-' + s.id; b.setAttribute('aria-pressed', String(tab === s.id)); return b; }));
+  $('board').replaceChildren(...STAGES.map(s => {
+    const list = cards.filter(c => c.stage === s.id).slice(0, s.id === 'done' ? 24 : 999);
+    return el('section', { className: 'stage' + (tab === s.id ? ' on' : ''), id: 'stage-' + s.id }, el('h2', { textContent: s.id === 'done' ? s.name : `${s.name} (${count[s.id]})` }), list.length ? el('div', { className: 'cards' }, ...list.map(c => drawCard(c, s))) : el('div', { className: 'empty', textContent: s.empty }));
+  }));
+  if (keep) { const n = document.querySelector(`[data-key="${CSS.escape(keep)}"]`); if (n) n.focus({ preventScroll: true }); }
+  // Everything still to be taken off the shelf, added up over all orders to pack.
+  const need = new Map(); let left = 0;
+  cards.filter(c => c.stage === 'pack' && !isOld(c)).forEach(c => c.items.forEach(i => { if (!(c.row.picked || []).includes(i.key)) { need.set(i.name, (need.get(i.name) || 0) + i.qty); left += i.qty; } }));
+  $('pick').hidden = !left; $('pick-title').textContent = `Pick list: ${left} item${left === 1 ? '' : 's'} to take off the shelf`;
+  $('pick-list').replaceChildren(...[...need].sort((a, b) => a[0].localeCompare(b[0])).map(([n, q]) => el('li', {}, el('b', { textContent: q + ' ×' }), n)));
+  const old = cards.filter(isOld); $('older').hidden = !old.length;
+  $('older-text').textContent = `${old.length} paid order${old.length === 1 ? ' is' : 's are'} more than a week old and not started. Already delivered?`;
+}
+function drawCard(c, s) {
+  const r = c.row, done = s.id === 'done', when = done && r.stage_at ? 'Delivered ' + ago(r.stage_at) : ago(c.at);
+  const box = el('article', { className: 'card' }, el('div', { className: 'top' }, el('span', { className: 'ref', textContent: c.ref }), c.total === null || c.total === undefined ? '' : el('span', { textContent: money(c.total) })));
+  box.setAttribute('aria-label', c.ref);
+  const line = el('div', { className: 'meta' }, when);
+  if (s.id === 'pay' && c.order) line.append(' · ', c.order.status === 'sent' ? (c.order.paid_claimed ? el('span', { className: 'paid', textContent: 'customer says paid' }) : el('span', { className: 'unpaid', textContent: 'not marked as paid' })) : el('span', { className: 'unpaid', textContent: 'never pressed Send in the shop' }));
+  if (!c.order) line.append(' · added by hand');
+  if (r.deliver_on && !done) line.append(' · ', el('span', { className: r.deliver_on < today() ? 'late' : '', textContent: (r.deliver_on < today() ? 'was due ' : r.deliver_on === today() ? 'today, ' : 'for ') + niceDay(r.deliver_on) }));
+  box.append(line);
+  const picked = new Set(r.picked || []);
+  box.append(el('ul', { className: 'items' }, ...c.items.map(i => {
+    const text = `${i.qty} × ${i.name}`;
+    if (s.id !== 'pack') return el('li', { className: 'plain', textContent: text });
+    const tick = el('input', { type: 'checkbox', checked: picked.has(i.key) }); tick.dataset.key = c.ref + '|' + i.key;
+    tick.onchange = async () => { const now = new Set((rows.find(x => x.ref === c.ref) || {}).picked || []); if (tick.checked) now.add(i.key); else now.delete(i.key); r.picked = [...now]; if (!r.ref) { r.ref = c.ref; r.stage = 'pack'; rows.push(r); } try { await put(c, { picked: [...now], }); build(); draw(); } catch (e) { problem(e); } };
+    return el('li', {}, el('label', {}, tick, el('span', { textContent: text })));
+  })));
+  const to = [r.name, r.address].filter(Boolean).join('\n');
+  if (to || r.note) box.append(el('div', { className: 'to', textContent: [to, r.note && 'Note: ' + r.note].filter(Boolean).join('\n') }));
+  if (!r.address && !done) box.append(el('div', { className: 'to none', textContent: 'No address yet. Paste it from WhatsApp.' }));
+  const acts = el('div', { className: 'acts' });
+  if (s.id === 'pay') acts.append(button(c.order ? s.next : 'Paid', 'primary', () => decide(c, 'confirm')));
+  else if (s.to) acts.append(button(s.next, 'primary', async () => {
+    const missing = s.id === 'pack' ? c.items.filter(i => !(c.row.picked || []).includes(i.key)).length : 0;
+    if (missing && !confirm(`${missing} item${missing === 1 ? ' is' : 's are'} not ticked yet. Mark ${c.ref} as packed anyway?`)) return;
+    await move(c, s.to);
+  }));
+  if (!done) acts.append(button(r.address ? 'Edit' : 'Add address', 'quiet', () => openEdit(c)));
+  if (r.address && (s.id === 'ready' || s.id === 'out')) acts.append(el('a', { className: 'btn quiet', textContent: 'Map', target: '_blank', rel: 'noopener noreferrer', href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(r.address.replace(/\s+/g, ' ')) }));
+  if (s.id === 'ready' || s.id === 'out' || done) acts.append(button('Copy update', 'quiet', () => copyUpdate(c, s.id)));
+  if (s.back) acts.append(button('Move back', 'quiet', () => move(c, s.back)));
+  if (s.id === 'pay') acts.append(button(c.order ? 'Cancel order' : 'Delete', 'quiet', () => decide(c, 'release')));
+  box.append(acts); return box;
+}
+// A short message to paste into the customer's chat.
+async function copyUpdate(c, stage) {
+  const hi = c.row.name ? `Hi ${c.row.name}! ` : 'Hi! ', day = c.row.deliver_on ? ` It should reach you on ${niceDay(c.row.deliver_on)}.` : '';
+  const text = hi + { ready: `Your order ${c.ref} is packed and ready.${day}`, out: `Your order ${c.ref} is on its way.`, done: `Your order ${c.ref} has been delivered. Enjoy, and thank you!` }[stage];
+  try { await navigator.clipboard.writeText(text); toast('Copied. Paste it into the chat.'); } catch (e) { prompt('Copy this message:', text); }
+}
+let toastTimer = 0;
+function toast(text, undo = null) {
+  $('toast-text').textContent = text; $('toast-undo').hidden = !undo; $('toast').hidden = false;
+  $('toast-undo').onclick = () => { $('toast').hidden = true; if (undo) undo().catch(problem); };
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, undo ? 8000 : 3500);
+}
+$('older-done').onclick = run($('older-done'), async () => {
+  const old = cards.filter(isOld); if (!old.length || !confirm(`Mark ${old.length} older order${old.length === 1 ? '' : 's'} as delivered?`)) return;
+  await api('deliveries?on_conflict=ref', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: old.map(c => ({ ref: c.ref, stage: 'done', stage_at: c.at })) }); tab = null; await refresh();
+});
+
+// --- Reading a customer's WhatsApp message (snack shop and thrift shop). ---
+function readMessage(text) {
+  const out = { ref: (text.match(/\b(?:VSS|PLC)-\d{6}-\d{3,6}\b/) || [''])[0], items: [], total: null, name: '', address: '', note: '', how: '' };
+  const fields = { name: 'name', 'deliver to': 'address', where: 'address', note: 'note', collection: 'how' }; let at = '';
+  text.split(/\r?\n/).forEach(raw => {
+    const line = raw.trim(), f = line.match(/^(Name|Deliver to|Where|Note|Collection):\s*(.*)$/i);
+    const total = line.match(/^Total:\s*S\$\s*([\d,]+(?:\.\d+)?)/i), item = line.match(/^(\d{1,3})\s*[×xX*]\s*(.+)$/), thrift = line.match(/^•\s*(.+)$/);
+    if (f) { at = fields[f[1].toLowerCase()]; out[at] = f[2]; }
+    else if (at === 'address' || at === 'note') out[at] = (out[at] + '\n' + line).trim();       // these can run over several lines
+    else if (total) out.total = Number(total[1].replace(/,/g, ''));
+    else if (item) out.items.push({ qty: Number(item[1]), name: tidy(item[2]) });
+    else if (thrift) out.items.push({ qty: 1, name: tidy(thrift[1]) });
+  });
+  if (out.how) out.note = [out.how, out.note].filter(Boolean).join('\n');
+  return out;
+}
+const tidy = s => s.replace(/\s+—\s+S\$[\d.,]+.*$/, '').trim().slice(0, 200);
+const itemLines = text => text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 100).map(l => { const m = l.match(/^(\d{1,3})\s*[×xX*]\s*(.+)$/); return m ? { qty: Number(m[1]), name: tidy(m[2]) } : { qty: 1, name: tidy(l) }; });
+function openEdit(card) {
+  editing = { card, msg: null }; const r = card ? card.row : {};
+  $('edit-title').textContent = card ? `Details for ${card.ref}` : 'Paste a WhatsApp order';
+  $('edit-help').textContent = card ? `Names, addresses and notes are erased ${KEEP_DAYS} days after delivery.` : 'The order is found by its reference. If it is not in the shop’s system (thrift orders, for example), it is added by hand.';
+  $('edit-paste').value = ''; $('edit-name').value = r.name || ''; $('edit-address').value = r.address || ''; $('edit-note').value = r.note || ''; $('edit-date').value = r.deliver_on || '';
+  $('edit-items').value = card && !card.order ? card.items.map(i => `${i.qty} × ${i.name}`).join('\n') : ''; $('edit-items-row').hidden = !!(card && card.order); $('edit-error').textContent = '';
+  $('edit').showModal();
+}
+$('edit-paste').addEventListener('input', () => {
+  const m = readMessage($('edit-paste').value), card = editing.card; editing.msg = m; $('edit-error').textContent = '';
+  if (card && m.ref && m.ref !== card.ref) { $('edit-error').textContent = `Careful: that message is for ${m.ref}, not ${card.ref}.`; return; }
+  ['name', 'address', 'note'].forEach(k => { if (m[k]) $('edit-' + k).value = m[k]; });
+  if (!card) $('edit-items-row').hidden = orders.some(o => o.ref === m.ref);
+  if (m.items.length && !(card && card.order)) $('edit-items').value = m.items.map(i => `${i.qty} × ${i.name}`).join('\n');
+});
+$('edit-form').addEventListener('submit', async e => {
+  e.preventDefault(); const { card, msg } = editing, btn = e.submitter || $('edit-form').querySelector('.primary');
+  if (card && msg && msg.ref && msg.ref !== card.ref) { $('edit-error').textContent = `That message is for ${msg.ref}. Clear it, or cancel and use “Paste WhatsApp order”.`; return; }
+  const details = { name: $('edit-name').value.trim(), address: $('edit-address').value.trim(), note: $('edit-note').value.trim(), deliver_on: $('edit-date').value || null }, items = itemLines($('edit-items').value);
+  btn.disabled = true; $('edit-error').textContent = '';
+  try {
+    let ref = card ? card.ref : msg && msg.ref, order = card ? card.order : orders.find(o => o.ref === ref);
+    if (!card && ref && !order) { const more = await api(`orders?select=ref&ref=eq.${encodeURIComponent(ref)}`); if (more && more.length) order = more[0]; }
+    const known = rows.find(r => r.ref === ref);
+    if (!order && !items.length) throw new Error('List at least one item, or paste the whole message.');
+    if (!ref) { const d = new Date(); ref = 'HAND-' + today().slice(2).replace(/-/g, '') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + String(d.getSeconds()).padStart(2, '0'); }
+    const change = order ? details : { ...details, by_hand: true, items, ...(msg && msg.total !== null ? { total: msg.total } : {}), ...(known ? {} : { stage: 'pay' }) };
+    await put({ ref }, change); $('edit').close(); build(); const now = cards.find(c => c.ref === ref); if (now) tab = now.stage; draw(); toast(`${ref} saved.`); quietRefresh();
+  } catch (err) { $('edit-error').textContent = 'Not saved: ' + err.message; }
+  btn.disabled = false;
+});
+$('edit-cancel').onclick = () => $('edit').close();
+$('paste').onclick = () => openEdit(null);
+
+(async function load() {
+  try {
+    const res = await fetch('products.json', { cache: 'no-cache' }); if (!res.ok) throw new Error('products.json: HTTP ' + res.status);
+    const shop = (await res.json()).shop || {};
+    DB_URL = String(shop.supabase_url || '').trim().replace(/\/+$/, ''); DB_KEY = String(shop.supabase_key || '').trim();
+    if (!DB_URL || !DB_KEY) throw new Error('this page needs the shop’s database, which is not set up');
+    try { session = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { session = null; }
+    if (session && session.refresh_token) { try { await start(); } catch (e) { showSignIn(e.message); } } else showSignIn();
+  } catch (e) { $('notice').textContent = 'Could not load the page: ' + e.message + '.'; $('notice').hidden = false; }
+})();
+</script>
+</body>
+</html>
