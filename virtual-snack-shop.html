@@ -1406,6 +1406,7 @@ function startWorld(THREE) {
   const LEVELS = [0.2, 0.85, 1.5];   // height of each shelf board's top
   const UNIT_H = 2.2, UNIT_D = 0.8;    // shelf unit height and depth (deep, so packs queue up front to back)
   const AISLE = 5.8, WALL_H = 3.9;     // distance between the middles of two neighbouring gondolas; wall height
+  const ALCOVE = 1.15;                 // half the width of the bare wall kept free between the two back shelves, for the portrait
   const EYE = 1.6, BODY = 0.42;        // eye height, and how close you can get to things
   const colsFor = len => Math.floor((len - 0.1) / SLOT_W);
   const lenFor = cols => cols * SLOT_W + 0.1;
@@ -1438,7 +1439,7 @@ function startWorld(THREE) {
   // A shop of a given size: G middle gondolas (two faces each) and wall shelves `sideCols` columns long.
   // Shelf faces are listed in shopping order: left wall, middle aisles, right wall, back wall.
   function plan(G, sideCols) {
-    const halfW = Math.max(5.6, (G - 1) / 2 * AISLE + 5.8), sideLen = lenFor(sideCols), gondolaLen = lenFor(Math.max(2, sideCols - 2)), backLen = halfW - 0.6;
+    const halfW = Math.max(5.6, (G - 1) / 2 * AISLE + 6.55), sideLen = lenFor(sideCols), gondolaLen = lenFor(Math.max(2, sideCols - 2)), backLen = halfW - 0.1 - ALCOVE;
     const halfD = (UNIT_D + 1.5 + sideLen + Math.max(10.0, B_RUN + 3.0)) / 2;                        // back shelves + wall shelves + room at the front for the door and counter
     const sideZ0 = -halfD + UNIT_D + 1.5, gondolaZ0 = -halfD + UNIT_D + 3.9;  // where the wall shelves and the gondolas start (their back ends)
     const units = [{ x: -halfW + UNIT_D / 2 + 0.06, z0: sideZ0, rotY: Math.PI / 2, length: sideLen }];
@@ -1448,7 +1449,7 @@ function startWorld(THREE) {
       units.push({ x: gx + UNIT_D / 2, z0: gondolaZ0, rotY: Math.PI / 2, length: gondolaLen, gondola: g, face: 'east' });
     }
     units.push({ x: halfW - UNIT_D / 2 - 0.06, z0: sideZ0, rotY: -Math.PI / 2, length: sideLen });
-    [-1, 1].forEach(side => units.push({ x: side * (0.25 + backLen / 2), z: -halfD + UNIT_D / 2 + 0.06, rotY: 0, length: backLen, back: true }));
+    [-1, 1].forEach(side => units.push({ x: side * (ALCOVE + backLen / 2), z: -halfD + UNIT_D / 2 + 0.06, rotY: 0, length: backLen, back: true }));
     return { G, halfW, halfD, units };
   }
   // Put each bay on the first shelf face with room for it. False when the shop is too small.
@@ -1478,7 +1479,9 @@ function startWorld(THREE) {
   for (let g = 0; g < G; g++) { const faces = layout.units.filter(u => u.gondola === g), cols = Math.max(...faces.map(u => u.used), 2); faces.forEach(u => { u.length = lenFor(cols); }); }
   layout.units.forEach(u => { if (u.gondola === undefined && u.used) u.length = lenFor(u.used); if (u.z0 !== undefined) u.z = u.z0 + u.length / 2; });
   const UNITS = layout.units.filter(u => u.used || u.gondola !== undefined);
-  { const backs = UNITS.filter(u => u.back); if (backs.length === 1) backs[0].x = 0; }   // a single back shelf sits in the middle of the wall
+  const BACKS = UNITS.filter(u => u.back);
+  if (BACKS.length === 1) BACKS[0].x = 0;                  // a single back shelf sits in the middle of the wall
+  else BACKS.forEach(u => { u.x = Math.sign(u.x) * (ALCOVE + u.length / 2); });   // two stand either side of the portrait
   const gondolaOf = g => UNITS.find(u => u.gondola === g);
   const SIDE_Z = layout.units[0].z, GONDOLA_Z = gondolaOf(0).z;
   UNITS.forEach(u => u.bays.forEach(bay => bay.cat.bays.push(bay)));
@@ -1581,19 +1584,20 @@ function startWorld(THREE) {
     }
   const storeSign = plane(5.2, 0.62, flat(signTexture(SHOP.name, '#2a9d8f', 1024, 122)));
   storeSign.position.set(0, 3.45, -HALF_D + 0.08); scene.add(storeSign);   // high enough that the Aisle 1 signpost no longer clips it from the entrance
-  // The owner's portrait: gold frame, red drape and brass plaque on the bare strip of back wall under the shop sign, leaning forward a little.
-  new THREE.TextureLoader().load('images/ka-portrait.jpg', tex => {
+  // The owner's portrait: gold frame, red drape and brass plaque on the bare wall between the back shelves, under the shop sign, leaning forward a little.
+  if (BACKS.length === 2) new THREE.TextureLoader().load('images/ka-leader.jpg', tex => {
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
-    const g = new THREE.Group(); g.position.set(0.2, 0, -HALF_D + 0.07); scene.add(g);
+    const g = new THREE.Group(); g.position.set(0, 0, -HALF_D + 0.07); scene.add(g);
     const add = (geo, material, x, y, z, to = g) => { const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); to.add(m); return m; };
     const gold = std(0xd9a62e, { roughness: 0.35, metalness: 0.25 }), goldDark = std(0x9a6d14, { roughness: 0.5 });
     const drape = canvasTexture(256, 768, (ctx, w, h) => {
       for (let x = 0; x < w; x++) { const v = Math.sin(x / w * Math.PI * 14) * 0.5 + 0.5; ctx.fillStyle = `rgb(${120 + v * 75}, ${8 + v * 14}, ${18 + v * 14})`; ctx.fillRect(x, 0, 1, h); }
       ctx.fillStyle = '#e0b040'; ctx.fillRect(0, h - 34, w, 10); for (let x = 0; x < w; x += 6) ctx.fillRect(x, h - 24, 3, 24);
     });
-    add(new THREE.PlaneGeometry(1.0, 2.9), flat(drape), 0, 1.62, 0.012);
-    const frame = new THREE.Group(); frame.position.set(0, 2.38, 0.14); frame.rotation.x = 0.13; g.add(frame);
-    const PW = 0.74, PH = PW * tex.image.height / tex.image.width;
+    add(new THREE.PlaneGeometry(1.62, 2.94), flat(drape), 0, 1.62, 0.012);
+    const carpet = add(new THREE.PlaneGeometry(1.3, 1.9), std(0x9e1522, { roughness: 1 }), 0, 0.008, 1.0); carpet.rotation.x = -Math.PI / 2;
+    const frame = new THREE.Group(); frame.position.set(0, 2.33, 0.16); frame.rotation.x = 0.12; g.add(frame);
+    const PW = 0.96, PH = PW * tex.image.height / tex.image.width;
     add(new THREE.BoxGeometry(PW + 0.2, PH + 0.2, 0.05), gold, 0, 0, 0, frame);
     add(new THREE.BoxGeometry(PW + 0.07, PH + 0.07, 0.054), goldDark, 0, 0, 0.001, frame);
     add(new THREE.PlaneGeometry(PW, PH), new THREE.MeshBasicMaterial({ map: tex }), 0, 0, 0.031, frame);
@@ -1602,8 +1606,8 @@ function startWorld(THREE) {
       ctx.strokeStyle = '#6b4a08'; ctx.lineWidth = 8; ctx.strokeRect(18, 18, w - 36, h - 36); ctx.fillStyle = '#3a2503'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.font = '800 92px Georgia, "Times New Roman", serif'; ctx.fillText('KA', w / 2, 82); ctx.font = '700 66px Georgia, "Times New Roman", serif'; ctx.fillText('Supreme Leader of Snacks', w / 2, 172); ctx.font = 'italic 50px Georgia, "Times New Roman", serif'; ctx.fillText('Eternal Provider of Pringles', w / 2, 252);
     });
-    add(new THREE.PlaneGeometry(0.9, 0.29), flat(plaque), 0, 1.58, 0.05);
-    add(new THREE.BoxGeometry(0.5, 0.035, 0.06), new THREE.MeshBasicMaterial({ color: 0xfff1c4 }), 0, 3.03, 0.3); add(new THREE.BoxGeometry(0.03, 0.03, 0.28), goldDark, 0, 3.05, 0.15);
+    add(new THREE.PlaneGeometry(1.24, 0.4), flat(plaque), 0, 1.3, 0.05);
+    add(new THREE.BoxGeometry(0.5, 0.035, 0.06), new THREE.MeshBasicMaterial({ color: 0xfff1c4 }), 0, 3.08, 0.36); add(new THREE.BoxGeometry(0.03, 0.03, 0.34), goldDark, 0, 3.09, 0.2);
     redraw();
   }, undefined, () => console.info('The portrait could not be loaded; leaving the back wall bare.'));
 
