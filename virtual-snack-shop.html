@@ -1407,7 +1407,8 @@ function startWorld(THREE) {
   const UNIT_H = 2.2, UNIT_D = 0.8;    // shelf unit height and depth (deep, so packs queue up front to back)
   const AISLE = 5.8, WALL_H = 3.9;     // distance between the middles of two neighbouring gondolas; wall height
   const ALCOVE = 1.15;                 // half the width of the gap between the two back shelves, which leads to the portrait
-  const WALK = 1.7;                    // clear walkway between the walls and the shelves, so the walls (and any wallpaper) can be seen. The room grows with it
+  const WALK = 2;                      // clear walkway between the walls and the shelves, so the walls (and any wallpaper) can be seen
+  const RIM = WALK + UNIT_D;           // the walkway plus the shelf face that looks onto it. The room grows with it
   const EYE = 1.6, BODY = 0.42;        // eye height, and how close you can get to things
   const colsFor = len => Math.floor((len - 0.1) / SLOT_W);
   const lenFor = cols => cols * SLOT_W + 0.1;
@@ -1440,17 +1441,17 @@ function startWorld(THREE) {
   // A shop of a given size: G middle gondolas (two faces each) and wall shelves `sideCols` columns long.
   // Shelf faces are listed in shopping order: left wall, middle aisles, right wall, back wall.
   function plan(G, sideCols) {
-    const halfW = Math.max(5.6, (G - 1) / 2 * AISLE + 6.55) + WALK, sideLen = lenFor(sideCols), gondolaLen = lenFor(Math.max(2, sideCols - 2)), backLen = halfW - WALK - 0.1 - ALCOVE;
-    const halfD = (WALK + UNIT_D + 1.5 + sideLen + Math.max(10.0, B_RUN + 3.7)) / 2;                        // walkway + back shelves + side shelves + room at the front for the door and counter
-    const sideZ0 = -halfD + WALK + UNIT_D + 1.5, gondolaZ0 = -halfD + WALK + UNIT_D + 3.9;  // where the wall shelves and the gondolas start (their back ends)
-    const units = [{ x: -halfW + WALK + UNIT_D / 2 + 0.06, z0: sideZ0, rotY: Math.PI / 2, length: sideLen }];
+    const halfW = Math.max(5.6, (G - 1) / 2 * AISLE + 6.55) + RIM, sideLen = lenFor(sideCols), gondolaLen = lenFor(Math.max(2, sideCols - 2)), backLen = halfW - RIM - 0.1 - ALCOVE;
+    const halfD = (RIM + UNIT_D + 1.5 + sideLen + Math.max(10.0, B_RUN + WALK + 2.0)) / 2;                        // walkway + back shelves + side shelves + room at the front for the door and counter
+    const sideZ0 = -halfD + RIM + UNIT_D + 1.5, gondolaZ0 = -halfD + RIM + UNIT_D + 3.9;  // where the wall shelves and the gondolas start (their back ends)
+    const units = [{ x: -halfW + RIM + UNIT_D / 2 + 0.06, z0: sideZ0, rotY: Math.PI / 2, length: sideLen }];
     for (let g = 0; g < G; g++) {
       const gx = (g - (G - 1) / 2) * AISLE;
       units.push({ x: gx - UNIT_D / 2, z0: gondolaZ0, rotY: -Math.PI / 2, length: gondolaLen, gondola: g, face: 'west' });
       units.push({ x: gx + UNIT_D / 2, z0: gondolaZ0, rotY: Math.PI / 2, length: gondolaLen, gondola: g, face: 'east' });
     }
-    units.push({ x: halfW - WALK - UNIT_D / 2 - 0.06, z0: sideZ0, rotY: -Math.PI / 2, length: sideLen });
-    [-1, 1].forEach(side => units.push({ x: side * (ALCOVE + backLen / 2), z: -halfD + WALK + UNIT_D / 2 + 0.06, rotY: 0, length: backLen, back: true }));
+    units.push({ x: halfW - RIM - UNIT_D / 2 - 0.06, z0: sideZ0, rotY: -Math.PI / 2, length: sideLen });
+    [-1, 1].forEach(side => units.push({ x: side * (ALCOVE + backLen / 2), z: -halfD + RIM + UNIT_D / 2 + 0.06, rotY: 0, length: backLen, back: true }));
     return { G, halfW, halfD, units };
   }
   // Put each bay on the first shelf face with room for it. False when the shop is too small.
@@ -1486,6 +1487,13 @@ function startWorld(THREE) {
   const gondolaOf = g => UNITS.find(u => u.gondola === g);
   const SIDE_Z = layout.units[0].z, GONDOLA_Z = gondolaOf(0).z;
   UNITS.forEach(u => u.bays.forEach(bay => bay.cat.bays.push(bay)));
+  // The shelves along the walls are double sided, like the middle aisles: each gets a second face behind it that looks onto
+  // the walkway and shows the same snacks (mirrored, so a category is in the same stretch of shelf on both sides).
+  UNITS.filter(u => u.gondola === undefined).forEach(u => {
+    const cols = colsFor(u.length);
+    UNITS.push({ x: u.x - Math.sin(u.rotY) * UNIT_D, z: u.z - Math.cos(u.rotY) * UNIT_D, rotY: u.rotY + Math.PI, length: u.length, used: u.used, rear: true,
+      bays: u.bays.map(b => ({ cat: b.cat, cols: b.cols, col: cols - b.col - b.cols, items: b.items })) });
+  });
 
   // Warm pools of light over the shelves: one low light per aisle, so it
   // lights both shelf faces at once, plus the back wall, the counter and the entrance.
@@ -1495,10 +1503,13 @@ function startWorld(THREE) {
   for (let g = 0; g < G - 1; g++) shelfGlow((g - (G - 2) / 2) * AISLE, 2.5, GONDOLA_Z);
   { // side aisles: between each side wall and the nearest gondola
     const gx0 = (0 - (G - 1) / 2) * AISLE, gxLast = ((G - 1) - (G - 1) / 2) * AISLE;
-    shelfGlow(((-HALF_W + WALK + UNIT_D / 2 + 0.06) + (gx0 - UNIT_D / 2)) / 2, 2.5, (SIDE_Z + GONDOLA_Z) / 2);
-    shelfGlow(((HALF_W - WALK - UNIT_D / 2 - 0.06) + (gxLast + UNIT_D / 2)) / 2, 2.5, (SIDE_Z + GONDOLA_Z) / 2);
+    shelfGlow(((-HALF_W + RIM + UNIT_D / 2 + 0.06) + (gx0 - UNIT_D / 2)) / 2, 2.5, (SIDE_Z + GONDOLA_Z) / 2);
+    shelfGlow(((HALF_W - RIM - UNIT_D / 2 - 0.06) + (gxLast + UNIT_D / 2)) / 2, 2.5, (SIDE_Z + GONDOLA_Z) / 2);
   }
-  shelfGlow(0, 2.5, -HALF_D + WALK + 2.4, 10, 12);            // back wall shelves
+  // Soft, even light on the shelf faces and walls along the walkways; cheap, as it has no falloff or shadows.
+  // They shine sideways, so the floor is not washed out.
+  [[-1, 0, 0.9], [1, 0, 0.9], [0, -1, 0.9], [0, 1, 0.45]].forEach(([x, z, power]) => { const l = new THREE.DirectionalLight(0xffe0b8, power); l.position.set(x, 0.03, z); scene.add(l); });
+  shelfGlow(0, 2.5, -HALF_D + RIM + 2.4, 10, 12);            // back wall shelves
   shelfGlow(HALF_W - 2.6, 2.6, HALF_D - 2.6, 14, 8);   // checkout counter
   shelfGlow(0, 2.6, HALF_D - 1.6, 12, 8);               // entrance, so the door area is a little brighter
 
@@ -1596,7 +1607,7 @@ function startWorld(THREE) {
       ctx.fillStyle = '#e0b040'; ctx.fillRect(0, h - 34, w, 10); for (let x = 0; x < w; x += 6) ctx.fillRect(x, h - 24, 3, 24);
     });
     add(new THREE.PlaneGeometry(1.62, 2.94), flat(drape), 0, 1.62, 0.012);
-    const carpet = add(new THREE.PlaneGeometry(1.3, WALK + 1.6), std(0x9e1522, { roughness: 1 }), 0, 0.008, (WALK + 1.6) / 2 + 0.05); carpet.rotation.x = -Math.PI / 2;
+    const carpet = add(new THREE.PlaneGeometry(1.3, RIM + 1.6), std(0x9e1522, { roughness: 1 }), 0, 0.008, (RIM + 1.6) / 2 + 0.05); carpet.rotation.x = -Math.PI / 2;
     const frame = new THREE.Group(); frame.position.set(0, 2.33, 0.16); frame.rotation.x = 0.12; g.add(frame);
     const PW = 0.96, PH = PW * tex.image.height / tex.image.width;
     add(new THREE.BoxGeometry(PW + 0.2, PH + 0.2, 0.05), gold, 0, 0, 0, frame);
@@ -1624,7 +1635,7 @@ function startWorld(THREE) {
   const blocked = (x, z, pad = BODY) => obstacles.some(o => x > o.minX - pad && x < o.maxX + pad && z > o.minZ - pad && z < o.maxZ + pad);
 
   const frameMat = std(0xf4f4f1, { roughness: 0.55 });
-  const shelfBackMat = std(0xe9dcc4, { roughness: 0.8, emissive: 0x75664f });   // the backs face the walls, away from every lamp, so they glow a little too
+  const shelfBackMat = std(0xe9dcc4, { roughness: 0.8, emissive: 0x75664f });   // the shelf ends that face the entrance, away from every lamp, so they glow a little too
   const boardMat = std(0xfafaf8, { roughness: 0.6 });
   const kickMat = std(0x4b5a62);
   const stripMat = new THREE.MeshBasicMaterial({ color: 0xffc27d }); // warm light bar under each shelf board
@@ -1895,7 +1906,6 @@ function startWorld(THREE) {
     const L = u.length;
     const add = (geo, material, x, y, z) => { const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); g.add(m); return m; };
     add(new THREE.BoxGeometry(L, UNIT_H, 0.03), backMat, 0, UNIT_H / 2, -UNIT_D / 2 + 0.015);
-    if (u.gondola === undefined) add(new THREE.BoxGeometry(L, UNIT_H, 0.02), shelfBackMat, 0, UNIT_H / 2, -UNIT_D / 2 - 0.011);   // a clean back: people can walk behind these
     [-1, 1].forEach(s => add(new THREE.BoxGeometry(0.05, UNIT_H, UNIT_D), frameMat, s * (L / 2 - 0.025), UNIT_H / 2, 0));
     LEVELS.forEach(y => add(new THREE.BoxGeometry(L, 0.04, UNIT_D), boardMat, 0, y - 0.02, 0));
     [...LEVELS.slice(1), UNIT_H].forEach(top => add(new THREE.BoxGeometry(L - 0.1, 0.03, 0.025), stripMat, 0, top - 0.055, UNIT_D / 2 - 0.02));
@@ -1909,23 +1919,22 @@ function startWorld(THREE) {
       const mid = x0 + (bay.col + (bay.cols - 1) / 2) * SLOT_W, width = bay.cols * SLOT_W;
       const sign = plane(Math.min(width - 0.12, 3.6), 0.44, flat(signTexture(bay.cat.name, bay.cat.sign, Math.round(1024 * Math.min(1, (width - 0.12) / 3.6)), 150)));
       sign.position.set(mid, UNIT_H + 0.3, -UNIT_D / 2 + 0.06); g.add(sign);
-      if (u.gondola === undefined) add(new THREE.PlaneGeometry(sign.geometry.parameters.width, 0.44), shelfBackMat, mid, UNIT_H + 0.3, -UNIT_D / 2 + 0.05).rotation.y = Math.PI;   // and a plain back for the sign
       const at = g.localToWorld(new THREE.Vector3(mid, 0, 0));
       Object.assign(bay, { x: at.x, z: at.z, width, unit: u });
     });
     const maxH = l => (l === LEVELS.length - 1 ? UNIT_H : LEVELS[l + 1] - 0.04) - LEVELS[l] - 0.06;
     // Spaces in a bay are filled column by column, top shelf first; each product gets exactly one.
     u.bays.forEach(bay => bay.items.forEach((p, i) => {
-      const slots = [{ c: bay.col + Math.floor(i / LEVELS.length), l: LEVELS.length - 1 - (i % LEVELS.length) }];
+      const slots = [{ c: u.rear ? bay.col + bay.cols - 1 - Math.floor(i / LEVELS.length) : bay.col + Math.floor(i / LEVELS.length), l: LEVELS.length - 1 - (i % LEVELS.length) }];
       // Every product gets its full set of packs and price tags, plus a grey "Out of stock" tag.
       // applyStock() then shows what matches the stock, and can do so again whenever stock changes.
       const soldTag = addTag(p, '#9aa3a7', true, new THREE.Vector3(x0 + slots[0].c * SLOT_W, LEVELS[slots[0].l] - 0.05, UNIT_D / 2 + 0.012), g, SLOT_W - 0.06, 0.12);
-      p.shelf = { soldTag, tags: [], meshes: [], list: null };
+      if (u.rear) p.shelf.rear = { soldTag, tag: null, first: 0 }; else p.shelf = { soldTag, tags: [], meshes: [], list: null };
       // Fit the pack into a slot.
       const w = Math.min(p.width, SLOT_W - 0.08), d = Math.min(p.depth, UNIT_D - 0.08);
       const across = Math.max(1, Math.min(3, Math.floor((SLOT_W - 0.06) / (w + 0.03))));
       const rows = Math.max(1, Math.min(6, Math.floor((UNIT_D - 0.08) / (d + 0.03))));
-      const list = [];
+      const list = u.rear ? productInstances.get(p) : [];   // both faces share one list of packs, so together they never show more than the stock
       const tagged = new Set();
       let rand = p.hash;                 // small repeatable wobble so bags don't stand in perfect rows
       const wobble = () => { rand = Math.imul(rand ^ rand >>> 15, 2246822507) >>> 0; return rand / 2 ** 32 - 0.5; };
@@ -1939,23 +1948,29 @@ function startWorld(THREE) {
             new THREE.Quaternion().setFromEuler(new THREE.Euler(0, soft * wobble() * 0.1, soft * wobble() * 0.03)), new THREE.Vector3(1, h / p.height, 1));
           const it = { m: new THREE.Matrix4().multiplyMatrices(g.matrixWorld, local), w, d, unit: u, front: rows - 1 - r, slotIndex: a };
           // The pack you get walked to by "Find": front row of the product's first (highest) slot.
-          if (slotIndex === 0 && r === rows - 1 && a === Math.floor((across - 1) / 2)) { p.hero = it; it.front = -1; }
+          if (slotIndex === 0 && r === rows - 1 && a === Math.floor((across - 1) / 2)) { if (u.rear) it.front = -1; else { p.hero = it; it.front = -2; } }
+          if (u.rear) { it.front += 0.5; it.rear = true; }   // the main side is filled a little ahead of the walkway side
           list.push(it);
         }
         // One price tag per shelf level for this product, under its first column on that level.
         if (!tagged.has(l)) {
           tagged.add(l);
-          p.shelf.tags.push(addTag(p, bay.cat.sign, false, new THREE.Vector3(sx, LEVELS[l] - 0.05, UNIT_D / 2 + 0.012), g, SLOT_W - 0.06, 0.12));
+          const tag = addTag(p, bay.cat.sign, false, new THREE.Vector3(sx, LEVELS[l] - 0.05, UNIT_D / 2 + 0.012), g, SLOT_W - 0.06, 0.12);
+          if (u.rear) p.shelf.rear.tag = tag; else p.shelf.tags.push(tag);
         }
       });
       // Front rows first, so that when stock is low the packs that are left are the ones at the front.
       list.sort((a, b) => a.front - b.front || a.slotIndex - b.slotIndex);
+      if (u.rear) p.shelf.rear.first = list.findIndex(it => it.rear);
       productInstances.set(p, list);
     }));
   }
   UNITS.forEach(buildUnit);
   // Floor shadows: one per wall unit, one per gondola (two faces back to back).
-  UNITS.filter(u => u.gondola === undefined).forEach(u => floorShadow(u.x, u.z, u.length + 0.9, UNIT_D + 1.3, u.rotY));
+  UNITS.filter(u => u.rear).forEach(u => floorShadow(u.x + Math.sin(u.rotY + Math.PI) * UNIT_D / 2, u.z + Math.cos(u.rotY + Math.PI) * UNIT_D / 2, u.length + 0.9, UNIT_D * 2 + 1.3, u.rotY));
+  UNITS.filter(u => u.rear && Math.abs(Math.sin(u.rotY)) > 0.5).forEach(u => {   // one clean panel over the two shelf ends that face the entrance
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(UNIT_D * 2, UNIT_H, 0.04), shelfBackMat); cap.position.set(u.x + Math.sin(u.rotY + Math.PI) * UNIT_D / 2, UNIT_H / 2, u.z + u.length / 2 + 0.02); scene.add(cap);
+  });
   for (let g = 0; g < G; g++) floorShadow((g - (G - 1) / 2) * AISLE, gondolaOf(g).z, gondolaOf(g).length + 1.2, UNIT_D * 2 + 1.5, Math.PI / 2);
 
   // Gondola end signs, readable from the entrance: which categories are down each side.
@@ -2055,6 +2070,7 @@ function startWorld(THREE) {
       const n = Math.min(p.shelf.list.length, stockOf(p));
       p.shelf.meshes.forEach(m => { m.count = n; m.visible = n > 0; });
       p.shelf.tags.forEach(t => setTag(t, n > 0)); setTag(p.shelf.soldTag, n <= 0);
+      const rear = p.shelf.rear; if (rear) { setTag(rear.tag, n > rear.first); setTag(rear.soldTag, n <= 0); }   // no price tag on the walkway side when the last packs are all on the main side
     });
     if (tagMesh) tagMesh.instanceMatrix.needsUpdate = true;
     BUNDLES.forEach(b => { if (b.plate) b.plate.paint(); });    // a bundle is gone when any of its snacks is
@@ -2283,7 +2299,7 @@ function startWorld(THREE) {
   // Bundles: a table in the middle of the front of the shop, and (only if the table is full) two-tray shelves on the
   // left wall by the entrance. Both hold the same trays: one bundle each, with its snacks standing in it.
   const BUNDLE_TABLE = { x: 0, z: HALF_D - 7.0, w: TABLE_W, d: TABLE_D };   // far enough from the entrance that there is a clear walking lane between it and the checkout counter                                                   // the table (centre and size)
-  const BUNDLE_SHELVES = { x: -HALF_W + WALK + 0.05 + B_DEPTH / 2, z: HALF_D - WALK - B_RUN / 2, w: B_DEPTH, d: B_RUN };           // the whole run of wall shelves
+  const BUNDLE_SHELVES = { x: -HALF_W + WALK + 0.05 + B_DEPTH * 1.5, z: HALF_D - WALK - B_RUN / 2, w: B_DEPTH, d: B_RUN };           // the whole run of bundle shelves: the face towards the shop (a second face stands behind it)
   if (BUNDLES.length) {
     const BOX_D = TRAY_D, BOX_H = 0.14, BOX_T = 0.04, RISER = 0.08, BOARD = 0.05;
     const wood = std(0xcaa776, { roughness: 0.5 }), teal = std(0x2f6f68), kraft = std(0xcaa776, { roughness: 0.7 }), kraftDark = std(0xa87f4e, { roughness: 0.7 });
@@ -2359,10 +2375,11 @@ function startWorld(THREE) {
     const TIER_ORDER = { 1: [1], 2: [1, 0] };   // the first bundle goes on the upper tray, the next below it
     let zEnd = BUNDLE_SHELVES.z + B_RUN / 2;      // units are laid from the front of the shop towards the back
     BUNDLE_UNITS.forEach(unit => {
-      const L = unit.len, shelf = new THREE.Group(), TIERS = B_TIERS, TOP = B_BASE + (TIERS - 1) * B_TIER_H + 0.95;
-      zEnd -= L / 2; shelf.position.set(BUNDLE_SHELVES.x, 0, zEnd); shelf.rotation.y = Math.PI / 2; scene.add(shelf);
-      const unitZ = zEnd; zEnd -= L / 2 + B_GAP;
-      [[L, TOP, 0.04, 0, TOP / 2, -B_DEPTH / 2 + 0.02, teal], [L, TOP, 0.02, 0, TOP / 2, -B_DEPTH / 2 - 0.011, shelfBackMat], [0.05, TOP, B_DEPTH, -L / 2 + 0.025, TOP / 2, 0, wood], [0.05, TOP, B_DEPTH, L / 2 - 0.025, TOP / 2, 0, wood],
+      const L = unit.len, TIERS = B_TIERS, TOP = B_BASE + (TIERS - 1) * B_TIER_H + 0.95;
+      zEnd -= L / 2; const unitZ = zEnd; zEnd -= L / 2 + B_GAP;
+      [false, true].forEach(rear => {   // two faces, back to back, with the same bundles
+      const shelf = new THREE.Group(); shelf.position.set(BUNDLE_SHELVES.x - (rear ? B_DEPTH : 0), 0, unitZ); shelf.rotation.y = rear ? -Math.PI / 2 : Math.PI / 2; scene.add(shelf);
+      [[L, TOP, 0.04, 0, TOP / 2, -B_DEPTH / 2 + 0.02, teal], [0.05, TOP, B_DEPTH, -L / 2 + 0.025, TOP / 2, 0, wood], [0.05, TOP, B_DEPTH, L / 2 - 0.025, TOP / 2, 0, wood],
        [L, BOARD, B_DEPTH, 0, TOP - BOARD / 2, 0, wood], [L, B_BASE - 0.1, B_DEPTH - 0.1, 0, (B_BASE - 0.1) / 2, -0.02, std(0x4b5a62)]]
         .forEach(([w, h, d, x, y, z, mat]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); shelf.add(m); clickable.push(m); });
       // Every shelf board has the same slant (front edge lower, parallel to the others), so the snacks lean towards the shopper.
@@ -2373,16 +2390,18 @@ function startWorld(THREE) {
         return g;
       });
       const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: signTexture('Bundles', '#2a9d8f', 512, 140) }));
-      sign.scale.set(Math.min(2.2, L), Math.min(2.2, L) * 0.273, 1); sign.position.set(0, TOP + 0.3, 0.05); shelf.add(sign);
+      sign.scale.set(Math.min(2.2, L), Math.min(2.2, L) * 0.273, 1); sign.position.set(0, TOP + 0.3, -B_DEPTH / 2); if (!rear) shelf.add(sign);   // a sign that always faces you, so one does for both sides
       unit.bundles.forEach((b, bi) => {
-        tiers[TIER_ORDER[unit.bundles.length][bi]].add(makeTray(b));   // the tray rides on its slanted board
+        const before = b.plate; tiers[TIER_ORDER[unit.bundles.length][bi]].add(makeTray(b));   // the tray rides on its slanted board
+        if (rear) { const mine = b.plate; b.plate = { paint() { before.paint(); mine.paint(); } }; return; }   // both name cards follow the stock
         b.view = { x: BUNDLE_SHELVES.x + B_DEPTH / 2 + 3.4, z: unitZ, lookX: BUNDLE_SHELVES.x, lookZ: unitZ };
       });
       shelf.updateMatrixWorld(true); addObstacle(shelf);
+      });
     });
     if (BUNDLE_UNITS.length) {
       shelfGlow(BUNDLE_SHELVES.x + 0.8, 2.6, BUNDLE_SHELVES.z, 8, 14);
-      floorShadow(BUNDLE_SHELVES.x + 0.1, BUNDLE_SHELVES.z, B_DEPTH + 0.8, B_RUN + 0.8);
+      floorShadow(BUNDLE_SHELVES.x - B_DEPTH / 2, BUNDLE_SHELVES.z, B_DEPTH * 2 + 0.8, B_RUN + 0.8);
     }
   }
   // Potted plants by the entrance.
@@ -2624,7 +2643,7 @@ function startWorld(THREE) {
     if (BUNDLES.length) {
       mctx.fillStyle = '#caa776';
       if (TABLE_USED.length) mctx.fillRect(mx(BUNDLE_TABLE.x - BUNDLE_TABLE.w / 2), mz(BUNDLE_TABLE.z - BUNDLE_TABLE.d / 2), BUNDLE_TABLE.w * MS, BUNDLE_TABLE.d * MS);
-      if (BUNDLE_UNITS.length) mctx.fillRect(mx(BUNDLE_SHELVES.x - BUNDLE_SHELVES.w / 2), mz(BUNDLE_SHELVES.z - BUNDLE_SHELVES.d / 2), BUNDLE_SHELVES.w * MS, BUNDLE_SHELVES.d * MS);
+      if (BUNDLE_UNITS.length) mctx.fillRect(mx(BUNDLE_SHELVES.x - B_DEPTH * 1.5), mz(BUNDLE_SHELVES.z - BUNDLE_SHELVES.d / 2), B_DEPTH * 2 * MS, BUNDLE_SHELVES.d * MS);
     }
     mctx.fillStyle = '#2a9d8f'; mctx.fillRect(mx(-DOOR), MAP_H - 3, DOOR * 2 * MS, 3);
     if (nav && marker.visible) {
