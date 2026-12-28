@@ -167,8 +167,12 @@
   label.remember { display: flex; align-items: center; gap: 8px; font-weight: 400; font-size: 13.5px; color: var(--muted); }
   label.remember input { width: 18px; height: 18px; accent-color: var(--brand); flex: none; }
   #minimap-wrap button { font-size: 13px; padding: 4px 8px; min-height: 30px; }
-  #joystick { position: fixed; left: 18px; bottom: calc(22px + var(--safe-b)); width: 124px; height: 124px; border-radius: 50%; z-index: 7; background: rgba(255,255,255,.45); border: 2px solid rgba(255,255,255,.9); box-shadow: 0 2px 12px rgba(0,0,0,.2); touch-action: none; display: none; }
+  #joystick { position: fixed; left: 38px; bottom: calc(44px + var(--safe-b)); width: 124px; height: 124px; border-radius: 50%; z-index: 7; background: rgba(255,255,255,.45); border: 2px solid rgba(255,255,255,.9); box-shadow: 0 2px 12px rgba(0,0,0,.2); touch-action: none; display: none; }
   #joystick i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: var(--brand); box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+  /* Look mode button, tucked into the corner at the bottom left of the joystick. Green when the look is inverted. */
+  #look-mode { position: fixed; left: 10px; bottom: calc(12px + var(--safe-b)); width: 46px; height: 46px; padding: 0; border-radius: 50%; z-index: 7; display: none; align-items: center; justify-content: center; background: rgba(255,255,255,.88); color: var(--brand); border: 2px solid #fff; box-shadow: 0 2px 10px rgba(0,0,0,.25); touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+  #look-mode[aria-pressed="true"] { background: var(--brand); color: #fff; }
+  #look-mode svg { width: 24px; height: 24px; }
   /* Other shoppers: small panel under the top bar */
   #people { position: fixed; right: 12px; top: calc(var(--bar-h) + 8px); z-index: 11; width: min(300px, calc(100vw - 24px)); background: var(--panel); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; }
   #people label { display: block; font-size: 13px; font-weight: 600; margin-top: 8px; }
@@ -245,7 +249,7 @@
   #checkout.sent #checkout-form > :not(#order-done) { display: none; }
   .fine { font-size: 13px; color: var(--muted); }
 
-  @media (pointer: coarse) { #joystick { display: block; } #minimap-wrap { left: auto; right: 12px; } .desktop-only { display: none !important; } }
+  @media (pointer: coarse) { #joystick { display: block; } #look-mode { display: flex; } #minimap-wrap { left: auto; right: 12px; } .desktop-only { display: none !important; } }
   @media (pointer: fine) { .touch-only { display: none !important; } }
   @media (min-width: 900px) and (pointer: fine) { #catalogue.open ~ #minimap-wrap { left: 412px; } #catalogue.open ~ #card { left: calc(50% + 200px); } #cart.open ~ #card { left: calc(50% - 200px); } #catalogue.open ~ #cart.open ~ #card { left: 50%; } }
   @media (max-width: 700px) {
@@ -255,7 +259,7 @@
     #minimap-wrap button { display: none; }
     #map-legend { display: none; }
     #card { bottom: calc(10px + var(--safe-b)); }
-    body.has-card #joystick { display: none; }
+    body.has-card #joystick, body.has-card #look-mode { display: none; }
   }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
@@ -365,6 +369,7 @@
   <button id="entrance-btn" type="button">Back to entrance</button>
 </nav>
 <div id="joystick" class="needs3d" aria-hidden="true"><i></i></div>
+<button id="look-mode" class="needs3d" type="button" aria-label="Invert look" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg></button>
 <div id="toast" role="status" hidden></div>
 
 <dialog id="help" aria-labelledby="help-title">
@@ -379,7 +384,7 @@
     </dl>
     <dl class="keys touch-only">
       <dt>Round pad</dt><dd>Walk</dd>
-      <dt>Drag the view</dt><dd>Look around</dd>
+      <dt>Drag the view</dt><dd>Look around (the arrows button by the pad flips the direction)</dd>
       <dt>Tap the floor</dt><dd>Walk to that spot</dd>
       <dt>Tap a snack</dt><dd>See it, turn it around with Inspect, and add it to your cart</dd>
     </dl>
@@ -390,7 +395,6 @@
       <li><b>Delivery</b>Free over S$15, otherwise S$1.00. Add your address at checkout.</li>
       <li><b>Pay</b>Scan the PayNow QR, tick “I’ve paid”, then send your order on WhatsApp.</li>
       <li class="sound"><label><input id="sound-toggle" type="checkbox" checked><span><b>Sound</b>A soft blip (and a buzz on phones) when you add to your cart.</span></label></li>
-      <li class="sound touch-only" style="grid-column:1/-1"><label><input id="invert-toggle" type="checkbox"><span><b>Invert look</b>Swap which way the view turns when you drag.</span></label></li>
     </ul>
     <a class="thrift-link" href="thrift.html"><span aria-hidden="true">★</span><span><b>Also: Pre-loved Corner</b>Second-hand goods, each one only once. Walk into the thrift shop →</span></a>
     <div class="dialog-btns"><button class="primary" type="button" data-close-dialog autofocus>Start shopping</button></div>
@@ -850,8 +854,12 @@ $('sound-toggle').addEventListener('change', () => { try { localStorage.setItem(
 // Invert look: for touch only. Off, the view turns the way your finger moves; on, it is as if you pull the scene along with your finger.
 const INVERT_KEY = 'virtual-snack-shop-invert-look';
 let invertLook = false; try { invertLook = localStorage.getItem(INVERT_KEY) === 'on'; } catch (e) {}
-$('invert-toggle').checked = invertLook;
-$('invert-toggle').addEventListener('change', () => { invertLook = $('invert-toggle').checked; try { localStorage.setItem(INVERT_KEY, invertLook ? 'on' : 'off'); } catch (e) {} });
+const lookBtn = $('look-mode'); lookBtn.setAttribute('aria-pressed', String(invertLook));
+lookBtn.addEventListener('click', () => {
+  invertLook = !invertLook; lookBtn.setAttribute('aria-pressed', String(invertLook));
+  try { localStorage.setItem(INVERT_KEY, invertLook ? 'on' : 'off'); } catch (e) {}
+  showToast(invertLook ? 'Look controls: inverted' : 'Look controls: normal');
+});
 function addToCart(p, n = 1) {
   if (!inStock(p)) { showToast(`${p.name} is out of stock`); return; }
   const have = cart.get(p) || 0, room = maxQty(p) - have;
