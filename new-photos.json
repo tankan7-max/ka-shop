@@ -1,0 +1,32 @@
+{
+ "about": "Proposed new photos for 3 snacks (28 Dec 2026), taken from the makers' own sites. Not live until the images are on the main branch and the database is updated.",
+ "products": {
+  "pringles-sco": {
+   "texture": {
+    "image_url": "https://tankan7-max.github.io/ka-shop/images/products/pringles-sco-front.jpg",
+    "source_url": "https://images.kglobalservices.com/www.pringles.com.uk/en_gb/product/product_6598150/prod_img-6598524_prod_img-6598524_05053990138753_a1n1.png",
+    "fit": "cover",
+    "scale": 1
+   },
+   "note": "Pringles' own UK product picture, no watermark. The can in it says 200g; your listing says 134g."
+  },
+  "tong-garden-cashew": {
+   "texture": {
+    "image_url": "https://tankan7-max.github.io/ka-shop/images/products/tong-garden-salted-cashew-front.jpg",
+    "source_url": "https://shop.tonggarden.co.th/en/p/salted-cashew-nuts-40g",
+    "fit": "cover",
+    "scale": 1
+   },
+   "note": "Tong Garden's own Salted Cashew Nuts pack picture. The pack says 40g; your listing says 35g."
+  },
+  "yeos-chrysanthemum": {
+   "texture": {
+    "image_url": "https://tankan7-max.github.io/ka-shop/images/products/yeos-chrysanthemum-packet-front.jpg",
+    "source_url": "https://yeos.com.sg/product/chrysanthemum-tea/",
+    "fit": "cover",
+    "scale": 1
+   },
+   "note": "The 250ml packet cut from Yeo's own product picture. It's the Less Sugar packet, and a bit soft because Yeo's only posts a small picture."
+  }
+ }
+}
