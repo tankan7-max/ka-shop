@@ -1,4 +1,184 @@
 {
- "about": "Proposed photo fixes for the snack shop. Each entry changes only the fields listed; the rest stays as the live database has it. Not live until applied.",
- "products": {}
+ "about": "Proposed photo and name fixes for the snack shop (28 Dec 2026). Each entry changes only the fields listed; everything else stays as the live database has it. Not live until applied.",
+ "products": {
+  "mo-yu-shuang-mala": {
+   "texture": {
+    "scale": 1.2
+   },
+   "note": "Zoomed in so the sky behind the box no longer shows in the corner."
+  },
+  "calbee-snow-peas": {
+   "texture": {
+    "scale": 1.35,
+    "offset_y": 0.03
+   },
+   "note": "Zoomed in a little to trim the white edge above the bag."
+  },
+  "tao-kae-noi-original": {
+   "texture": {
+    "scale": 1.28
+   },
+   "note": "Zoomed in a little to trim the white corner."
+  },
+  "irvins-salted-egg-chips": {
+   "texture": {
+    "scale": 1.25,
+    "offset_y": -0.03
+   },
+   "note": "Zoomed in so the white corners around the bag are gone."
+  },
+  "irvins-fish-skin": {
+   "texture": {
+    "scale": 1.38
+   },
+   "note": "Zoomed in so the white corners around the bag are gone."
+  },
+  "haw-flakes": {
+   "texture": {
+    "fit": "cover",
+    "scale": 1.25
+   },
+   "note": "Was a small photo in a white frame; now fills the pack front."
+  },
+  "julies-peanut-butter": {
+   "texture": {
+    "scale": 1.12
+   },
+   "note": "Zoomed in to drop the black lines at the photo's edges."
+  },
+  "pocky-chocolate": {
+   "texture": {
+    "fit": "cover",
+    "scale": 1.3
+   },
+   "note": "Was a small photo in a frame with grey background showing; now the box fills the pack front."
+  },
+  "koalas-march-choc": {
+   "texture": {
+    "fit": "cover",
+    "scale": 1.5
+   },
+   "note": "Black background at the sides is gone; the pack now fills the front."
+  },
+  "kinder-bueno-milk": {
+   "texture": {
+    "scale": 1.2
+   },
+   "note": "Zoomed in to trim the white corners."
+  },
+  "cadbury-dm-plain": {
+   "texture": {
+    "fit": "cover",
+    "scale": 1.15,
+    "offset_x": 0.03
+   },
+   "note": "Was a framed photo with white showing above and below; now the wrapper fills the bar."
+  },
+  "cadbury-dm-roll": {
+   "texture": {
+    "fit": "cover",
+    "scale": 1.1,
+    "offset_x": 0.05
+   },
+   "note": "Was a small photo on a white strip; now the wrapper fills the roll."
+  },
+  "snickers": {
+   "texture": {
+    "fit": "cover",
+    "scale": 1.25
+   },
+   "note": "Was a framed photo with white showing; now the wrapper fills the bar."
+  },
+  "haribo-goldbears": {
+   "texture": {
+    "scale": 1.2
+   },
+   "note": "Zoomed in to trim the white edges."
+  },
+  "hi-chew-strawberry": {
+   "texture": {
+    "scale": 1.12,
+    "offset_x": 0.03
+   },
+   "note": "Zoomed in to trim the white end."
+  },
+  "mentos-mint": {
+   "texture": {
+    "fit": "cover",
+    "scale": 0.78
+   },
+   "note": "Was a framed photo; now the wrapper fills the roll."
+  },
+  "fishermans-friend": {
+   "texture": {
+    "fit": "cover",
+    "scale": 1.35
+   },
+   "note": "Was a framed photo with white showing; now the pack fills the front."
+  },
+  "indomie-mi-goreng": {
+   "texture": {
+    "scale": 1.2
+   },
+   "note": "Zoomed in to trim the white background."
+  },
+  "maggi-curry": {
+   "texture": {
+    "scale": 1.2
+   },
+   "note": "Zoomed in to trim the white background."
+  },
+  "prima-taste-laksa": {
+   "texture": {
+    "scale": 1.35,
+    "offset_y": 0.2
+   },
+   "note": "Zoomed in a little so the white strip at the top is gone."
+  },
+  "milo-uht": {
+   "texture": {
+    "scale": 1.08
+   },
+   "note": "Zoomed in to trim the white edges."
+  },
+  "camel-mixed-nuts": {
+   "texture": {
+    "scale": 1.12
+   },
+   "note": "Zoomed in to trim the white corners."
+  },
+  "nature-valley-oats-honey": {
+   "texture": {
+    "scale": 1.15,
+    "offset_x": -0.05
+   },
+   "note": "Centred on the front of the box, less of the side panel."
+  },
+  "panadol": {
+   "texture": {
+    "scale": 1.05
+   },
+   "note": "Zoomed in a touch to trim the white corner."
+  },
+  "cocque-de-asses": {
+   "name": "Couque D'asses",
+   "note": "Name now spelt as on the box."
+  },
+  "hello-panda": {
+   "name": "Hello Panda Chocolate",
+   "note": "The photo is the chocolate one, and Hello Panda Milk sits next to it, so the name now says which."
+  }
+ },
+ "bundles": {
+  "bundle-cocque-de-asses-10": {
+   "name": "Couque D'asses ×10",
+   "note": "Bundle name spelt to match the box."
+  }
+ },
+ "needs_new_photo": {
+  "korean-seaweed": "Photo is a box of 16 small seaweed packs, but the listing is a 40g pack of seaweed chips.",
+  "tong-garden-cashew": "Photo is Tong Garden cashews mixed with macadamias, but the listing says salted cashews.",
+  "yeos-chrysanthemum": "Photo has a FairPrice Group watermark across it and the Yeo's logo is cut off at the top.",
+  "pringles-sco": "Photo has a FairPrice Group watermark across the chips."
+ }
 }
