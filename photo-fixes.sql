@@ -12,10 +12,10 @@ update products set texture = texture || '{"fit": "cover", "scale": 1.5}'::jsonb
 update products set texture = texture || '{"scale": 1.2}'::jsonb, updated_at = now() where id = 'kinder-bueno-milk';
 update products set texture = texture || '{"fit": "cover", "scale": 1.15, "offset_x": 0.03}'::jsonb, updated_at = now() where id = 'cadbury-dm-plain';
 update products set texture = texture || '{"fit": "cover", "scale": 1.1, "offset_x": 0.05}'::jsonb, updated_at = now() where id = 'cadbury-dm-roll';
-update products set texture = texture || '{"fit": "cover", "scale": 1.25}'::jsonb, updated_at = now() where id = 'snickers';
+update products set texture = texture || '{"fit": "cover", "scale": 1.32}'::jsonb, updated_at = now() where id = 'snickers';
 update products set texture = texture || '{"scale": 1.2}'::jsonb, updated_at = now() where id = 'haribo-goldbears';
 update products set texture = texture || '{"scale": 1.12, "offset_x": 0.03}'::jsonb, updated_at = now() where id = 'hi-chew-strawberry';
-update products set texture = texture || '{"fit": "cover", "scale": 0.78}'::jsonb, updated_at = now() where id = 'mentos-mint';
+update products set texture = texture || '{"fit": "cover", "scale": 0.7}'::jsonb, updated_at = now() where id = 'mentos-mint';
 update products set texture = texture || '{"fit": "cover", "scale": 1.35}'::jsonb, updated_at = now() where id = 'fishermans-friend';
 update products set texture = texture || '{"scale": 1.2}'::jsonb, updated_at = now() where id = 'indomie-mi-goreng';
 update products set texture = texture || '{"scale": 1.2}'::jsonb, updated_at = now() where id = 'maggi-curry';

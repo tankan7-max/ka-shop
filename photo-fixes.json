@@ -85,7 +85,7 @@
   "snickers": {
    "texture": {
     "fit": "cover",
-    "scale": 1.25
+    "scale": 1.32
    },
    "note": "Was a framed photo with white showing; now the wrapper fills the bar."
   },
@@ -105,7 +105,7 @@
   "mentos-mint": {
    "texture": {
     "fit": "cover",
-    "scale": 0.78
+    "scale": 0.7
    },
    "note": "Was a framed photo; now the wrapper fills the roll."
   },
