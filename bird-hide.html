@@ -13,7 +13,7 @@
 <style>
   @font-face { font-family: Bri; src: url(fonts/bricolage-grotesque-latin-wght-normal.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
   @font-face { font-family: Int; src: url(fonts/inter-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
-  :root { --dark: rgba(24,22,16,.86); --paper: #f1ead8; --ink: #2a261b; --amber: #f0b64a; --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px); }
+  :root { --dark: rgba(24,22,16,.86); --paper: #f1ead8; --ink: #2a261b; --amber: #f0b64a; --brand: #228174; --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px); }
   * { box-sizing: border-box; touch-action: manipulation; }
   [hidden] { display: none !important; }
   html, body { height: 100%; margin: 0; }
@@ -47,11 +47,24 @@
   @media (max-width: 700px) {
     #foot { flex-direction: column; align-items: stretch; } #label { max-width: none; } #tools { justify-content: space-between; } #tools button { flex: 1; padding: 0 8px; } #tools .word { display: none; }
   }
+  /* Walking controls for phones and tablets: the same round pad and look button as the shop, in the same corner. The label moves up to make room. */
+  #joystick { position: fixed; left: 38px; bottom: calc(44px + var(--safe-b)); width: 124px; height: 124px; border-radius: 50%; z-index: 3; background: rgba(255,255,255,.45); border: 2px solid rgba(255,255,255,.9); box-shadow: 0 2px 12px rgba(0,0,0,.2); touch-action: none; display: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #joystick i { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: var(--brand); box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+  #look-mode { position: fixed; left: 10px; bottom: calc(12px + var(--safe-b)); width: 46px; height: 46px; padding: 0; border-radius: 50%; z-index: 3; display: none; background: rgba(255,255,255,.88); color: var(--brand); border: 2px solid #fff; box-shadow: 0 2px 10px rgba(0,0,0,.25); -webkit-user-select: none; user-select: none; }
+  #look-mode[aria-pressed="true"] { background: var(--brand); color: #fff; }
+  #look-mode svg { width: 24px; height: 24px; stroke-width: 2.2; }
+  #toast { position: fixed; z-index: 5; left: 50%; top: 42%; transform: translate(-50%, -50%); background: var(--dark); border-radius: 10px; padding: 10px 16px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+  @media (pointer: coarse) {
+    #joystick { display: block; } #look-mode { display: inline-flex; } body.zoomed #joystick { display: none; }
+    #label { position: fixed; top: calc(12px + var(--safe-t)); right: 12px; max-width: min(360px, calc(100vw - 184px)); } #label h1 { font-size: 17px; }
+    #foot { left: auto; flex-direction: row; } #tools { justify-content: flex-end; }
+  }
+  @media (pointer: coarse) and (max-width: 700px) { #tools { display: grid; grid-template-columns: 64px 64px; } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<canvas id="view" tabindex="0" aria-label="Inside the bird hide. Drag to look around, W A S D to walk, B for binoculars."></canvas>
+<canvas id="view" tabindex="0" aria-label="Inside the bird hide. Drag or use the left and right arrow keys to look around, W A S D to walk, Shift to go faster, B for binoculars."></canvas>
 <div id="mask" aria-hidden="true"><svg><defs><filter id="soft"><feGaussianBlur stdDeviation="7"/></filter><mask id="holes"><rect width="100%" height="100%" fill="#fff"/><g filter="url(#soft)" fill="#000"><circle id="eye-l"/><circle id="eye-r"/></g></mask></defs><rect width="100%" height="100%" fill="#080806" mask="url(#holes)"/></svg></div>
 <nav id="top"><a class="btn" id="leave" href="virtual-snack-shop.html?from=hide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back to shop</a></nav>
 <div id="foot">
@@ -64,6 +77,9 @@
     <button type="button" id="bino" aria-pressed="false" aria-label="Binoculars"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="16" r="4"/><circle cx="17.5" cy="16" r="4"/><path d="M10.5 15h3M4 12.800L6 5h3l1 8M20 12.800L18 5h-3l-1 8"/></svg><span class="word">Binoculars</span></button>
   </div>
 </div>
+<div id="joystick" aria-hidden="true"><i></i></div>
+<button id="look-mode" type="button" aria-label="Invert look" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg></button>
+<div id="toast" role="status" hidden></div>
 <div id="tip" hidden></div>
 <main id="plain" hidden></main>
 <div id="fade"><div><b>Keep quiet…</b>Opening the hide</div></div>
@@ -81,7 +97,7 @@ const TITLE = SHOW.title || 'The Bird Hide'; $('name').textContent = TITLE; docu
 const about = c => [c.latin, c.place].filter(Boolean).join(' · ');
 
 function plainPage() {     // no 3D on this device: the clips as ordinary videos
-  document.body.classList.add('plain'); ['view', 'foot', 'mask'].forEach(id => $(id).hidden = true);
+  document.body.classList.add('plain'); ['view', 'foot', 'mask', 'joystick', 'look-mode'].forEach(id => $(id).hidden = true);
   const main = $('plain'), add = (tag, text) => { const n = document.createElement(tag); if (text) n.textContent = text; main.append(n); return n; };
   add('h1', TITLE); add('p', CLIPS.length ? 'This device cannot show the 3D hide, so here are the clips.' : 'This device cannot show the 3D hide. Bird clips are coming soon.');
   CLIPS.forEach(c => { add('h2', c.name || 'Bird clip'); const v = add('video'); v.controls = true; v.playsInline = true; v.loop = true; v.preload = 'metadata'; v.src = c.video; add('p', about(c)); });
@@ -295,8 +311,26 @@ function openHide() {
 
   // ---------------------------------------------------------------- looking, walking, binoculars
   const first = shown.length ? shown[(shown.length - 1) >> 1] : windows[(windows.length - 1) >> 1], pos = spotOf(first, BACKOFF); let yaw = first.yaw, pitch = 0, zoomed = false, zoom = 1.8, fovNow = 64, goal = null, leaving = false; const keys = {};
+  // The same walking controls as the shop: a round pad on phones and tablets, and a button that flips the look direction (the choice is shared with the shop).
+  const INVERT_KEY = 'virtual-snack-shop-invert-look', lookBtn = $('look-mode'); let invertLook = false, toastT = 0; try { invertLook = localStorage.getItem(INVERT_KEY) === 'on'; } catch (e) {}
+  lookBtn.setAttribute('aria-pressed', String(invertLook));
+  lookBtn.onclick = () => {
+    invertLook = !invertLook; lookBtn.setAttribute('aria-pressed', String(invertLook)); try { localStorage.setItem(INVERT_KEY, invertLook ? 'on' : 'off'); } catch (e) {}
+    $('toast').textContent = invertLook ? 'Look controls: inverted' : 'Look controls: normal'; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; }, 1800);
+  };
+  const joy = { x: 0, y: 0, id: null }, joyEl = $('joystick'), joyKnob = joyEl.firstElementChild;
+  const joyReset = () => { joy.id = null; joy.x = joy.y = 0; joyKnob.style.transform = ''; };
+  function joyMove(e) {
+    const b = joyEl.getBoundingClientRect(), R = b.width / 2; let dx = (e.clientX - b.left - R) / (R * 0.75), dy = (e.clientY - b.top - R) / (R * 0.75);
+    const len = Math.hypot(dx, dy); if (len > 1) { dx /= len; dy /= len; }
+    joy.x = dx; joy.y = dy; joyKnob.style.transform = `translate(${dx * R * 0.6}px, ${dy * R * 0.6}px)`;
+  }
+  const joyEnd = e => { if (e.pointerId === joy.id) joyReset(); };
+  joyEl.addEventListener('pointerdown', e => { e.preventDefault(); if (wantPlay && stuck()) start(); joy.id = e.pointerId; joyEl.setPointerCapture(e.pointerId); joyMove(e); });
+  joyEl.addEventListener('pointermove', e => { if (e.pointerId === joy.id) joyMove(e); });
+  joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd); joyEl.addEventListener('contextmenu', e => e.preventDefault());
   const baseFov = () => innerHeight > innerWidth ? 78 : 64;
-  function setBino(on) { zoomed = on; $('bino').setAttribute('aria-pressed', String(on)); $('mask').classList.toggle('on', on); bino.visible = !on; if (on) { goal = spotOf(facing || first); if (!facing) yawGoal = first.yaw; } }
+  function setBino(on) { zoomed = on; $('bino').setAttribute('aria-pressed', String(on)); $('mask').classList.toggle('on', on); document.body.classList.toggle('zoomed', on); if (on) joyReset(); bino.visible = !on; if (on) { goal = spotOf(facing || first); if (!facing) yawGoal = first.yaw; } }
   $('bino').onclick = () => setBino(!zoomed);
   function leave(e) { if (e && (e.ctrlKey || e.metaKey || e.shiftKey)) return; if (e) e.preventDefault(); if (leaving) return; leaving = true; shown.forEach(w => w.v.pause()); $('fade').querySelector('b').textContent = 'Back to the snacks…'; $('fade').querySelector('div').lastChild.textContent = ''; $('fade').classList.remove('gone'); setTimeout(() => { location.href = 'virtual-snack-shop.html?from=hide'; }, reduceMotion ? 0 : 650); }
   $('leave').onclick = leave;
@@ -310,13 +344,13 @@ function openHide() {
     if (!f) { if (e.pointerType === 'mouse') { const h = zoomed ? null : pick(e.clientX, e.clientY), t = $('tip'); t.hidden = !(h && h.act); canvas.style.cursor = h && h.act ? 'pointer' : ''; if (h && h.act) { t.textContent = h.tip; t.style.left = clamp(e.clientX + 14, 4, innerWidth - t.offsetWidth - 4) + 'px'; t.style.top = e.clientY + 16 + 'px'; } } return; }
     const dx = e.clientX - f.x, dy = e.clientY - f.y; f.x = e.clientX; f.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
     if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) zoomBy(d / pinch); pinch = d; return; }
-    if (moved > 6) { yawGoal = null; const k = 0.0052 * fovNow / 64; yaw += dx * k; pitch = clamp(pitch + dy * k, -1.1, 1.1); }
+    if (moved > 6) { yawGoal = null; const k = (invertLook && e.pointerType !== 'mouse' ? -1 : 1) * 0.005 * fovNow / 64; yaw -= dx * k; pitch = clamp(pitch - dy * k, -1.1, 1.1); }
   });
   const lift = e => { if (!fingers.delete(e.pointerId)) return; canvas.classList.remove('dragging'); if (fingers.size || moved > 6 || e.type !== 'pointerup') { if (fingers.size) moved = 99; return; } const h = pick(e.clientX, e.clientY); if (zoomed || !h) return; if (h.act === 'leave') leave(); else if (h.act === 'bino') setBino(true); else if (h.act === 'window') goTo(h.w); else if (h.floor) goal = { x: h.point.x, z: h.point.z }; };
   canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift); canvas.addEventListener('pointerleave', () => { $('tip').hidden = true; });
   function zoomBy(k) { if (!zoomed) { if (k > 1.02) setBino(true); return; } zoom = clamp(zoom * k, 1.2, 7); if (zoom <= 1.2 && k < 1) { zoom = 1.8; setBino(false); } }
   canvas.addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(-clamp(e.deltaY, -120, 120) * 0.0016)); }, { passive: false });
-  addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (k === 'escape') setBino(false); if (k === 'b' && !e.repeat) setBino(!zoomed); if (document.activeElement === canvas || document.activeElement === document.body) { keys[k] = true; if (k.startsWith('arrow')) e.preventDefault(); } });
+  addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (k === 'escape') setBino(false); if (k === 'b' && !e.repeat) setBino(!zoomed); keys[k] = true; if (k.startsWith('arrow')) e.preventDefault(); });
   addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
   function size() {
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight;
@@ -327,9 +361,9 @@ function openHide() {
   const clock = new THREE.Clock(); let opening = true, wildT = 3, frame = 0;
   function tick() {
     requestAnimationFrame(tick); const dt = Math.min(clock.getDelta(), 0.1), ease = k => reduceMotion ? 1 : 1 - Math.exp(-dt * k);
-    const f = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), r = (keys.d ? 1 : 0) - (keys.a ? 1 : 0), turn = (keys.arrowleft ? 1 : 0) - (keys.arrowright ? 1 : 0); if (turn) { yaw += turn * 1.6 * dt * fovNow / 64; yawGoal = null; }
+    const f = clamp((keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) - joy.y, -1, 1), r = clamp((keys.d ? 1 : 0) - (keys.a ? 1 : 0) + joy.x, -1, 1), turn = (keys.arrowleft || keys.q ? 1 : 0) - (keys.arrowright || keys.e ? 1 : 0); if (turn) { yaw += turn * 2 * dt * fovNow / 64; yawGoal = null; }
     if (yawGoal !== null) { const off = Math.atan2(Math.sin(yawGoal - yaw), Math.cos(yawGoal - yaw)); yaw += off * ease(5); if (Math.abs(off) < 0.004) yawGoal = null; }
-    if ((f || r) && !zoomed) { goal = null; const s = 1.9 * dt / Math.hypot(f, r); pos.x += (-Math.sin(yaw) * f + Math.cos(yaw) * r) * s; pos.z += (-Math.cos(yaw) * f - Math.sin(yaw) * r) * s; }
+    if ((f || r) && !zoomed) { goal = yawGoal = null; const s = (keys.shift ? 3.4 : 2.1) * dt / Math.max(1, Math.hypot(f, r)); pos.x += (-Math.sin(yaw) * f + Math.cos(yaw) * r) * s; pos.z += (-Math.cos(yaw) * f - Math.sin(yaw) * r) * s; }
     if (goal) { pos.x += (goal.x - pos.x) * ease(4); pos.z += (goal.z - pos.z) * ease(4); if (Math.hypot(goal.x - pos.x, goal.z - pos.z) < 0.01) goal = null; }
     { const d = Math.hypot(pos.x, pos.z) || 0.001, min = BENCH + 0.22; if (d < min) { pos.x *= min / d; pos.z *= min / d; } }      // round the bench, not through it
     walls.forEach(g => { const nx = g.position.x / IN, nz = g.position.z / IN, over = pos.x * nx + pos.z * nz - (IN - 0.5); if (over > 0) { pos.x -= nx * over; pos.z -= nz * over; } });

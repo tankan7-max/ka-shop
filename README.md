@@ -38,7 +38,9 @@ It is one web page (`virtual-snack-shop.html`) plus one product list
 `bird-hide.html` is a many-sided wooden hut. Every clip has its own wall with its own window, and the hut has one side more than there are
 clips (for the door and the notice board), so it grows and shrinks with the exhibition: 6 to 9 sides, up to 8 clips. Windows without a clip look out on a
 painted wetland. The windows are wide, short slots and each clip hangs, huge, well outside: visitors see a slice of it from the middle of the room and all
-of it when they step up to the slot. They drag to look, use the arrows, tap a window or the floor, or use W A S D to walk, and pick up the binoculars to zoom in.
+of it when they step up to the slot. The
+walking controls are the shop's: the round pad and the look button on phones and tablets, W A S D, Shift and drag on a computer. They can also use the
+arrows or tap a window or the floor, and pick up the binoculars to zoom in.
 
 The exhibition is meant to change: everything on show comes from `birds.json`. To add a clip, prepare it with
 `tools/add-bird-clip.sh <video> <start second> <end second> <name>` (trims it, makes it small, smooths the loop, removes the sound and the
