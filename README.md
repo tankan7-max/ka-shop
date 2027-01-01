@@ -39,18 +39,21 @@ It is one web page (`virtual-snack-shop.html`) plus one product list
 takes on the clip's own colours, so you don't see the edge of a screen. Visitors drag to look, tap the floor or use W A S D to walk, and pick up
 the binoculars to zoom in. Until there is footage it shows a painted wetland with a few animated birds.
 
-Put the clips in `videos/birds/` and list them in `birds.json`:
+The exhibition is meant to change: everything on show comes from `birds.json`. To add a clip, prepare it with
+`tools/add-bird-clip.sh <video> <start second> <end second> <name>` (trims it, makes it small, smooths the loop, removes the sound and the
+hidden location) and list it:
 
 ```json
-{ "clips": [
-  { "name": "Collared kingfisher", "latin": "Todiramphus chloris", "place": "Sungei Buloh", "video": "videos/birds/kingfisher.mp4" }
+{ "title": "The Bird Hide", "board": "Seen from this hide", "clips": [
+  { "name": "Javan myna", "latin": "Acridotheres javanicus", "place": "", "video": "videos/birds/javan-myna.mp4", "shape": "tall" }
 ] }
 ```
 
-- Only `video` is required. Add `"view": "360"` for a 360° clip, or `"hidden": true` to keep a clip off the page.
-- Use H.264 `.mp4` files, 1080p, ideally under 15 MB each. Many phones record HEVC, which some browsers cannot play, so convert those first.
-- Google Photos links do not work here: Google does not let other websites play the files directly. Download the clip and add the file.
-- Several clips play one after another; a single clip loops. Clips start silent, with a sound button.
+- `title` and `board` (the heading on the notice board) are optional, and so is everything in a clip except `video`.
+- `shape` is `wide` (the default), `tall` for a phone held upright, or `360`. Up to three tall clips in a row play side by side, one
+  per window; after 45 seconds the next three take over. Wide and 360° clips play one at a time.
+- `"hidden": true` keeps a clip off the page. `"sound": true` adds a sound button (prepare the clip with `KEEP_SOUND=1`; listen for voices first).
+- Google Photos links do not work here: Google does not let other websites play the files directly. Download the clip first.
 
 ## The thrift shop
 

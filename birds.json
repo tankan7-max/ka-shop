@@ -1,4 +1,12 @@
 {
   "title": "The Bird Hide",
-  "clips": []
+  "board": "Seen from this hide",
+  "clips": [
+    { "name": "Javan myna", "latin": "Acridotheres javanicus", "video": "videos/birds/javan-myna.mp4", "shape": "tall" },
+    { "name": "Red junglefowl, rooster", "latin": "Gallus gallus", "video": "videos/birds/junglefowl-rooster.mp4", "shape": "tall" },
+    { "name": "Red junglefowl, hen", "latin": "Gallus gallus", "video": "videos/birds/junglefowl-hen.mp4", "shape": "tall" },
+    { "name": "Rooster looking for lunch", "latin": "Gallus gallus", "video": "videos/birds/junglefowl-foraging.mp4", "shape": "tall" },
+    { "name": "African grey parrot", "latin": "Psittacus erithacus", "video": "videos/birds/african-grey-parrot.mp4", "shape": "tall" },
+    { "name": "Plantain squirrel (not a bird!)", "latin": "Callosciurus notatus", "video": "videos/birds/plantain-squirrel.mp4", "shape": "tall" }
+  ]
 }
