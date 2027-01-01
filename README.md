@@ -35,9 +35,9 @@ It is one web page (`virtual-snack-shop.html`) plus one product list
 
 ## The bird hide
 
-`bird-hide.html` is a small wooden hut with viewing slots. Your footage fills the landscape outside, and the sky around each clip
-takes on the clip's own colours, so you don't see the edge of a screen. Visitors drag to look, tap the floor or use W A S D to walk, and pick up
-the binoculars to zoom in. Until there is footage it shows a painted wetland with a few animated birds.
+`bird-hide.html` is a many-sided wooden hut. Every clip has its own wall with its own window, and the hut has one side more than there are
+clips (for the door and the notice board), so it grows and shrinks with the exhibition: 6 to 9 sides, up to 8 clips. Windows without a clip look out on a
+painted wetland. Visitors drag to look, use the arrows, tap a window or the floor, or use W A S D to walk, and pick up the binoculars to zoom in.
 
 The exhibition is meant to change: everything on show comes from `birds.json`. To add a clip, prepare it with
 `tools/add-bird-clip.sh <video> <start second> <end second> <name>` (trims it, makes it small, smooths the loop, removes the sound and the
@@ -50,8 +50,8 @@ hidden location) and list it:
 ```
 
 - `title` and `board` (the heading on the notice board) are optional, and so is everything in a clip except `video`.
-- `shape` is `wide` (the default), `tall` for a phone held upright, or `360`. Up to three tall clips in a row play side by side, one
-  per window; after 45 seconds the next three take over. Wide and 360° clips play one at a time.
+- `shape` is `wide` (the default) or `tall` for a phone held upright; the window is cut to match. Clips go round the hut clockwise in the order
+  listed, and visitors start facing the middle one. Only the windows in view play, to go easy on phones.
 - `"hidden": true` keeps a clip off the page. `"sound": true` adds a sound button (prepare the clip with `KEEP_SOUND=1`; listen for voices first).
 - Google Photos links do not work here: Google does not let other websites play the files directly. Download the clip first.
 

@@ -72,10 +72,11 @@
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // The exhibition: birds.json holds the title, the notice board's heading and the clips. Each clip: { name, latin, place, video, shape, sound }.
-// "video" is a file in this repository (or an address that lets other sites read it). shape is "wide" (default), "tall" (a phone held
-// upright: up to three in a row play side by side) or "360" (an equirectangular 360° clip). "sound": true adds the sound button.
+// "video" is a file in this repository (or an address that lets other sites read it). shape is "wide" (default) or "tall" (a phone held
+// upright). "sound": true adds the sound button. Every clip gets its own window in its own wall, so the hut has one side more than there are
+// clips (the door's): at least 6 sides and at most 9, which makes 8 clips the limit. Windows without a clip look out on a painted wetland.
 let SHOW = {}, CLIPS = [];
-try { const r = await fetch('birds.json', { cache: 'no-cache' }); if (r.ok) SHOW = await r.json() || {}; CLIPS = (SHOW.clips || []).filter(c => c && typeof c.video === 'string' && c.video && !c.hidden); } catch (e) { console.warn('birds.json could not be read; showing the painted wetland.', e); }
+try { const r = await fetch('birds.json', { cache: 'no-cache' }); if (r.ok) SHOW = await r.json() || {}; CLIPS = (SHOW.clips || []).filter(c => c && typeof c.video === 'string' && c.video && !c.hidden).slice(0, 8); } catch (e) { console.warn('birds.json could not be read; showing the painted wetland.', e); }
 const TITLE = SHOW.title || 'The Bird Hide'; $('name').textContent = TITLE; document.title = TITLE + ' · Virtual Snack Shop';
 const about = c => [c.latin, c.place].filter(Boolean).join(' · ');
 
@@ -93,28 +94,24 @@ if (renderer) openHide(); else plainPage();
 
 function openHide() {
   const canvas = $('view'), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(64, 1, 0.05, 120); camera.rotation.order = 'YXZ';
-  const HW = 3.4, BACK = 1.9, FRONT = -1.9, H = 2.7, SLOT0 = 1.12, SLOT1 = 2.02, EYE = 1.56;   // the hut, in metres. The viewing slots face -z
+  // The hut, in metres: a regular polygon round (0, 0). Wall 0 (the door) is behind you (+z); the windows follow clockwise, walls 1 to SIDES - 1.
+  const SIDES = clamp(CLIPS.length + 1, 6, 9), STEP = Math.PI * 2 / SIDES, IN = Math.max(3.5, 1.55 / Math.tan(STEP / 2)), SIDE = 2 * IN * Math.tan(STEP / 2), CORNER = IN / Math.cos(STEP / 2);
+  const H = 3.0, EYE = 1.6, STAND = 2.5, BEYOND = 1.6;      // wall height, eye height, how far from a window you stand, and how far behind the glass its clip hangs
+  const wallAngle = k => Math.PI + k * STEP;                // clockwise from -z, seen from above
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso; return t; };
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-  // ---------------------------------------------------------------- the view outside: one big dome
-  // The clip is wrapped round the front of the dome. Around it, the dome carries on in the clip's own blurred edge colours, so there is
-  // no visible screen. With no clip, the same dome shows a painted wetland at dawn.
-  const videos = [0, 1, 2].map(() => { const v = document.createElement('video'); Object.assign(v, { muted: true, playsInline: true, crossOrigin: 'anonymous', preload: 'auto' }); v.setAttribute('playsinline', ''); return v; });
-  const texs = videos.map(v => { const t = new THREE.VideoTexture(v); t.generateMipmaps = false; return t; });
-  const haze = document.createElement('canvas'); haze.width = 24; haze.height = 14; const hctx = haze.getContext('2d', { willReadFrequently: true });
-  const hazeTex = new THREE.CanvasTexture(haze); hazeTex.generateMipmaps = false; hazeTex.minFilter = THREE.LinearFilter;
-  const U = { uV0: { value: texs[0] }, uV1: { value: texs[1] }, uV2: { value: texs[2] }, uN: { value: 1 }, uHaze: { value: hazeTex }, uMix: { value: 0 }, uArc: { value: new THREE.Vector2(2.1, 1.18) }, uRound: { value: 0 }, uTime: { value: 0 } };
+  // ---------------------------------------------------------------- the painted wetland, on one big dome
+  const U = { uTime: { value: 0 } };
   const DOME_R = 18;
   const dome = new THREE.Mesh(new THREE.SphereGeometry(DOME_R, 64, 40), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: U,
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `
-      precision highp float; varying vec3 vP; uniform sampler2D uV0, uV1, uV2, uHaze; uniform float uN, uMix, uRound, uTime; uniform vec2 uArc;
+      precision highp float; varying vec3 vP; uniform float uTime;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
       float fbm(vec2 p){ return noise(p)*.5 + noise(p*2.1)*.27 + noise(p*4.3)*.15 + noise(p*8.7)*.08; }
-      vec3 hazeAt(vec2 p){ p.x = abs(mod(p.x + 1., 2.) - 1.); p = clamp(p, .03, .97); vec2 o = vec2(.022, .038); return (texture2D(uHaze, p)*2. + texture2D(uHaze, p+o) + texture2D(uHaze, p-o) + texture2D(uHaze, p+vec2(o.x,-o.y)) + texture2D(uHaze, p+vec2(-o.x,o.y))).rgb / 6.; }
       vec3 land(float az, float el){                          // sky, far hills and mangroves above the waterline
         vec2 sun = vec2(az + .45, el - .13); float d = length(sun);
         vec3 c = mix(vec3(.98,.80,.55), vec3(.52,.67,.74), smoothstep(0., .75, el)); c = mix(c, vec3(.36,.52,.66), smoothstep(.6, 1.4, el));
@@ -127,25 +124,14 @@ function openHide() {
         return mix(c, vec3(.97,.84,.64), .42*exp(-abs(el)*22.)); }
       void main(){
         vec3 d = normalize(vP); float az = atan(d.x, -d.z), flatLen = length(d.xz), el = atan(d.y, flatLen); vec3 col;
-        if (uMix < 1.) {
-          if (el > 0.) col = land(az, el);
-          else { float rip = (noise(vec2(az*26., -7./(el-.02) + uTime*.5)) - .5) * .05 * smoothstep(0., -.25, el); col = land(az + rip*.5, -el*.9 + abs(rip)) * mix(vec3(.9,.92,.9), vec3(.42,.5,.46), smoothstep(0., -.75, el)); }
-        }
-        if (uMix > 0.) { vec3 v;
-          if (uRound > .5) v = texture2D(uV0, vec2(az/6.2831853 + .5, el/3.14159265 + .5)).rgb;
-          else {                                              // uN clips side by side, melting into each other and into the haze around them
-            float x = az/uArc.x + uN*.5, k = clamp(floor(x), 0., uN - 1.); vec2 uv = vec2(x - k, d.y/max(flatLen, .001)/uArc.y + .5), c = clamp(uv, 0., 1.);
-            v = k < .5 ? texture2D(uV0, c).rgb : k < 1.5 ? texture2D(uV1, c).rgb : texture2D(uV2, c).rgb;
-            vec2 e = min(uv, 1. - uv) * uArc, wide = vec2(x/uN, uv.y), away = max(abs(wide - .5) - .5, 0.) * uArc * vec2(uN, 1.);
-            v = mix(hazeAt(wide) * (1. - .45*smoothstep(0., 1.4, length(away))), v, smoothstep(0., uN > 1.5 ? .07 : .10, min(e.x, e.y)));
-          }
-          col = mix(col, v, uMix);
-        }
-        gl_FragColor = vec4(col, 1.);      // clip colours pass straight through, unchanged
+        if (el > 0.) col = land(az, el);
+        else { float rip = (noise(vec2(az*26., -7./(el-.02) + uTime*.5)) - .5) * .05 * smoothstep(0., -.25, el); col = land(az + rip*.5, -el*.9 + abs(rip)) * mix(vec3(.9,.92,.9), vec3(.42,.5,.46), smoothstep(0., -.75, el)); }
+        gl_FragColor = vec4(col, 1.);
       }` }));
   dome.position.y = EYE; dome.renderOrder = -1; scene.add(dome);
 
   // ---------------------------------------------------------------- the hut
+  const font = (w, s) => `${w} ${s}px Bri, system-ui, sans-serif`;
   const plank = (base, n, across) => canvasTex(512, 512, (c, w, h) => {
     for (let i = 0; i < n; i++) {
       const y = i * h / n, l = 0.82 + rnd() * 0.3; c.fillStyle = `rgb(${base.map(v => Math.round(v * l)).join()})`; c.fillRect(0, y, w, h / n);
@@ -158,42 +144,69 @@ function openHide() {
   const wood = (tex, rx, ry) => { const t = tex.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.needsUpdate = true; return new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }); };
   const solid = [], clickable = [];
   const box = (w, h, d, x, y, z, m, to = scene) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); to.add(b); return b; };
-  const wm = (w, h) => wood(wallTex, w / 1.6, h / 1.0), beam = wood(darkTex, 2, 0.5);
-  const wallBox = (w, h, d, x, y, z) => solid.push(box(w, h, d, x, y, z, wm(Math.max(w, d), h)));
-  wallBox(HW * 2, SLOT0, 0.1, 0, SLOT0 / 2, FRONT); wallBox(HW * 2, H - SLOT1, 0.1, 0, (H + SLOT1) / 2, FRONT); wallBox(HW * 2, H, 0.1, 0, H / 2, BACK);
-  const S0 = -1.3, S1 = 0.5;     // the side walls have a slot too, near the front
-  [-1, 1].forEach(s => { const x = s * HW; wallBox(0.1, SLOT0, BACK - FRONT, x, SLOT0 / 2, 0); wallBox(0.1, H - SLOT1, BACK - FRONT, x, (H + SLOT1) / 2, 0); wallBox(0.1, SLOT1 - SLOT0, S0 - FRONT, x, (SLOT0 + SLOT1) / 2, (S0 + FRONT) / 2); wallBox(0.1, SLOT1 - SLOT0, BACK - S1, x, (SLOT0 + SLOT1) / 2, (S1 + BACK) / 2); });
-  [-HW, -2.1, -0.62, 0.62, 2.1, HW].forEach(x => solid.push(box(0.1, H, 0.16, x, H / 2, FRONT, beam)));
-  // propped-up shutters over the front slots, seen edge-on from inside
-  [[-2.75, 1.1], [-1.36, 1.3], [0, 1.06], [1.36, 1.3], [2.75, 1.1]].forEach(([x, w]) => { const f = box(w, 0.05, 0.62, x, SLOT1 + 0.2, FRONT - 0.33, beam); f.rotation.x = 0.55; });
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, BACK - FRONT), wood(floorTex, 3, 3)); floor.rotation.x = -Math.PI / 2; floor.userData.floor = true; scene.add(floor); solid.push(floor);
-  const roof = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, BACK - FRONT), wood(darkTex, 3, 4)); roof.rotation.x = Math.PI / 2; roof.position.y = H; scene.add(roof); solid.push(roof);
-  for (let x = -2.6; x <= 2.7; x += 1.3) box(0.1, 0.14, BACK - FRONT, x, H - 0.07, 0, beam);
-  solid.push(box(HW * 2 - 0.1, 0.05, 0.36, 0, SLOT0 - 0.02, FRONT + 0.2, wood(wallTex, 4, 0.17)));       // the elbow shelf
-  solid.push(box(3.0, 0.06, 0.34, 0, 0.5, -0.75, wood(wallTex, 2, 0.17))); [-1.3, 0, 1.3].forEach(x => box(0.08, 0.48, 0.28, x, 0.24, -0.75, beam));   // the bench
+  const beam = wood(darkTex, 2, 0.5), woods = new Map();
+  const wm = (w, h) => { const key = w.toFixed(1) + 'x' + h.toFixed(1); if (!woods.has(key)) woods.set(key, wood(wallTex, w / 1.6, h)); return woods.get(key); };
+  // Each wall is a group whose own +x runs to the right (seen from inside), +y up and +z towards the middle of the room.
+  const walls = Array.from({ length: SIDES }, (_, k) => { const g = new THREE.Group(), a = wallAngle(k); g.position.set(Math.sin(a) * IN, 0, -Math.cos(a) * IN); g.rotation.y = -a; scene.add(g); g.updateMatrixWorld(); return g; });
+  const wallBox = (w, h, x, y, to) => solid.push(box(w, h, 0.12, x, y, -0.06, wm(w, h), to));
+  const plaque = (text, w, to, y) => { const px = 768, m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 7), new THREE.MeshBasicMaterial({ map: canvasTex(px, Math.round(px / 7), (c, W, h) => { c.fillStyle = '#d9cfb4'; c.fillRect(0, 0, W, h); c.fillStyle = '#2a261b'; c.textAlign = 'center'; c.textBaseline = 'middle'; let size = 62; do c.font = font(700, size); while (c.measureText(text).width > W - 50 && (size -= 3) > 30); c.fillText(text, W / 2, h / 2 + 3); }) })); m.position.set(0, y, 0.012); to.add(m); };
+  const windows = [];
+  for (let k = 1; k < SIDES; k++) {
+    const g = walls[k], clip = CLIPS[k - 1] || null, tall = clip && clip.shape === 'tall', w = tall ? 1.66 : 2.5, y0 = tall ? 0.66 : 0.9, y1 = tall ? 2.7 : 2.36, side = (SIDE - w) / 2;
+    wallBox(SIDE, y0, 0, y0 / 2, g); wallBox(SIDE, H - y1, 0, (H + y1) / 2, g); [-1, 1].forEach(s => wallBox(side, y1 - y0, s * (w + side) / 2, (y0 + y1) / 2, g));
+    [-1, 1].forEach(s => box(0.09, y1 - y0 + 0.18, 0.1, s * (w / 2 + 0.045), (y0 + y1) / 2, 0.02, beam, g)); box(w, 0.09, 0.1, 0, y1 + 0.045, 0.02, beam, g);
+    solid.push(box(w + 0.34, 0.05, 0.3, 0, y0 - 0.025, 0.1, wm(w, 0.3), g));       // the elbow shelf
+    windows.push({ k, g, clip, w, y0, y1, yaw: -wallAngle(k) });
+  }
+  wallBox(SIDE, H, 0, H / 2, walls[0]);
+  for (let k = 0; k < SIDES; k++) { const a = wallAngle(k) + STEP / 2, p = box(0.2, H, 0.2, Math.sin(a) * (CORNER - 0.04), H / 2, -Math.cos(a) * (CORNER - 0.04), beam); p.rotation.y = -a; solid.push(p); }
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(CORNER, SIDES, -Math.PI / 2 - STEP / 2), wood(floorTex, 5, 5)); floor.rotation.x = -Math.PI / 2; floor.userData.floor = true; scene.add(floor); solid.push(floor);
+  const PEAK = H + 1.35, roof = new THREE.Mesh(new THREE.ConeGeometry(CORNER + 0.02, PEAK - H, SIDES, 1, true, -STEP / 2), wood(darkTex, 9, 2)); roof.material.side = THREE.BackSide; roof.position.y = (H + PEAK) / 2; scene.add(roof); solid.push(roof);
+  for (let k = 0; k < SIDES; k++) { const a = wallAngle(k) + STEP / 2, r = box(0.11, 0.13, Math.hypot(CORNER, PEAK - H), Math.sin(a) * CORNER / 2, (H + PEAK) / 2 - 0.07, -Math.cos(a) * CORNER / 2, beam); r.lookAt(0, PEAK - 0.07, 0); }
+  const BENCH = 0.46; { const seat = new THREE.Mesh(new THREE.CylinderGeometry(BENCH, BENCH, 0.07, SIDES), wood(floorTex, 2, 2)), leg = new THREE.Mesh(new THREE.CylinderGeometry(BENCH * 0.72, BENCH * 0.8, 0.42, SIDES), beam); seat.position.y = 0.45; leg.position.y = 0.21; scene.add(seat, leg); solid.push(seat); }
 
-  // binoculars resting on the shelf
-  const bino = new THREE.Group(); bino.position.set(0.34, SLOT0 + 0.065, FRONT + 0.22); bino.rotation.y = 0.5; scene.add(bino);
+  // Each window looks out on its own clip only. The glass works out where your line of sight would meet a picture hanging a little way
+  // behind it, so the view shifts as you move. Around the picture the clip carries on as a soft blur of its own colours.
+  windows.filter(w => w.clip).forEach(w => {
+    const v = document.createElement('video'); Object.assign(v, { muted: true, playsInline: true, loop: true, crossOrigin: 'anonymous', preload: 'auto' }); v.setAttribute('playsinline', '');
+    const tex = new THREE.VideoTexture(v); tex.generateMipmaps = false; const haze = document.createElement('canvas'); haze.width = haze.height = 14; const hazeTex = new THREE.CanvasTexture(haze); hazeTex.generateMipmaps = false; hazeTex.minFilter = THREE.LinearFilter;
+    const u = { uV: { value: tex }, uHaze: { value: hazeTex }, uMix: { value: 0 }, uEye: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector2(1, 1) }, uMid: { value: (w.y0 + w.y1) / 2 } };
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(w.w, w.y1 - w.y0), new THREE.ShaderMaterial({ transparent: true, uniforms: u,
+      vertexShader: 'varying vec3 vP; uniform float uMid; void main(){ vP = position + vec3(0., uMid, -.1); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `
+        precision highp float; varying vec3 vP; uniform sampler2D uV, uHaze; uniform float uMix, uMid; uniform vec3 uEye; uniform vec2 uSize;
+        vec3 hazeAt(vec2 p){ p = abs(mod(p + 1., 2.) - 1.); p = clamp(p, .04, .96); vec2 o = vec2(.045); return (texture2D(uHaze, p)*2. + texture2D(uHaze, p+o) + texture2D(uHaze, p-o) + texture2D(uHaze, p+vec2(o.x,-o.y)) + texture2D(uHaze, p+vec2(-o.x,o.y))).rgb / 6.; }
+        void main(){
+          vec3 d = vP - uEye; vec3 hit = uEye + d * ((-${BEYOND.toFixed(2)} - uEye.z) / min(d.z, -.001));
+          vec2 uv = (hit.xy - vec2(0., uMid)) / uSize + .5, e = min(uv, 1. - uv) * uSize, away = max(abs(uv - .5) - .5, 0.) * uSize;
+          gl_FragColor = vec4(mix(hazeAt(uv) * (1. - .5*smoothstep(0., 2.5, length(away))), texture2D(uV, clamp(uv, 0., 1.)).rgb, smoothstep(0., .16, min(e.x, e.y))), uMix);      // clip colours pass straight through, unchanged
+        }` }));
+    glass.position.set(0, u.uMid.value, -0.1); glass.userData = { act: 'window', w, tip: w.clip.name || 'Bird clip' }; w.g.add(glass);
+    Object.assign(w, { v, tex, haze, hctx: haze.getContext('2d', { willReadFrequently: true }), hazeTex, u, glass, ready: false, bad: false });
+  });
+
+  // binoculars resting on the bench
+  const bino = new THREE.Group(); bino.position.set(0.16, 0.55, 0.05); bino.rotation.y = 0.6; scene.add(bino);
   const rubber = new THREE.MeshStandardMaterial({ color: 0x23271f, roughness: 0.6 }), lens = new THREE.MeshStandardMaterial({ color: 0x4d7c86, roughness: 0.1, metalness: 0.5 });
   [-1, 1].forEach(s => [[0.042, 0.036, 0.11, -0.03], [0.026, 0.03, 0.08, 0.065]].forEach(([a, b, l, z], i) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(a, b, l, 20), rubber); m.rotation.x = -Math.PI / 2; m.position.set(s * 0.05, 0, z); bino.add(m); if (!i) { const g = new THREE.Mesh(new THREE.CircleGeometry(0.036, 20), lens); g.rotation.y = Math.PI; g.position.set(s * 0.05, 0, z - 0.056); bino.add(g); } }));
-  box(0.07, 0.025, 0.06, 0, 0.005, 0, rubber, bino); const binoHit = box(0.3, 0.2, 0.3, 0, 0.03, 0, new THREE.MeshBasicMaterial({ visible: false }), bino); binoHit.userData = { act: 'bino', tip: 'Pick up the binoculars' }; clickable.push(binoHit);
+  box(0.07, 0.025, 0.06, 0, 0.005, 0, rubber, bino); const binoHit = box(0.3, 0.2, 0.3, 0, 0.03, 0, new THREE.MeshBasicMaterial({ visible: false }), bino); binoHit.userData = { act: 'bino', tip: 'Pick up the binoculars' }; clickable.push(binoHit, ...windows.filter(w => w.glass).map(w => w.glass));
 
-  // back wall: the way out, and the notice board
-  const door = new THREE.Group(); door.position.set(1.9, 0, BACK - 0.06); door.rotation.y = Math.PI; scene.add(door);
+  // the door's wall: the way out, and the notice board
+  const door = new THREE.Group(); door.position.set(0.86, 0, 0.02); walls[0].add(door);
   box(1.12, 2.16, 0.06, 0, 1.08, 0, beam, door); const leaf = box(0.94, 2.04, 0.06, 0, 1.03, 0.03, new THREE.MeshStandardMaterial({ color: 0x2a9d8f, roughness: 0.7 }), door);
   [0.55, 1.5].forEach(y => box(0.7, y > 1 ? 0.8 : 0.62, 0.02, 0, y, 0.065, new THREE.MeshStandardMaterial({ color: 0x23857a, roughness: 0.75 }), door)); const knob = new THREE.Mesh(new THREE.SphereGeometry(0.04, 16, 10), new THREE.MeshStandardMaterial({ color: 0xe9c46a, roughness: 0.3, metalness: 0.6 })); knob.position.set(0.38, 1.0, 0.1); door.add(knob);
-  const board = (w, h, x, y, px, draw) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: canvasTex(px, Math.round(px * h / w), draw), roughness: 0.9, emissive: 0xffffff, emissiveIntensity: 0.25 })); m.material.emissiveMap = m.material.map; m.position.set(x, y, BACK - 0.075); m.rotation.y = Math.PI; scene.add(m); return m; };
-  const font = (w, s) => `${w} ${s}px Bri, system-ui, sans-serif`;
+  const board = (w, h, x, y, px, draw) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: canvasTex(px, Math.round(px * h / w), draw), roughness: 0.9, emissive: 0xffffff, emissiveIntensity: 0.25 })); m.material.emissiveMap = m.material.map; m.position.set(x, y, 0.03); walls[0].add(m); return m; };
   const fit = (c, text, w) => { if (c.measureText(text).width <= w) return text; while (text && c.measureText(text + '…').width > w) text = text.slice(0, -1); return text + '…'; };
   const makeBoards = () => {
-    const sign = board(1.12, 0.26, 1.9, 2.32, 640, (c, w, h) => { c.fillStyle = '#f1ead8'; c.fillRect(0, 0, w, h); c.fillStyle = '#2a261b'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = font(700, 66); c.fillText('Back to the snacks', w / 2, h / 2 + 4); });
+    const sign = board(1.12, 0.26, 0.86, 2.34, 640, (c, w, h) => { c.fillStyle = '#f1ead8'; c.fillRect(0, 0, w, h); c.fillStyle = '#2a261b'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = font(700, 66); c.fillText('Back to the snacks', w / 2, h / 2 + 4); });
     [leaf, sign].forEach(m => { m.userData = { act: 'leave', tip: 'Back to the snack shop' }; clickable.push(m); });
-    board(2.7, 1.45, -1.15, 1.58, 1400, (c, w, h) => {
-      c.fillStyle = '#4a3823'; c.fillRect(0, 0, w, h); c.fillStyle = '#f1ead8'; c.fillRect(26, 26, w - 52, h - 52); c.fillStyle = '#2a261b'; c.textBaseline = 'alphabetic';
-      c.font = font(700, 92); c.fillText(fit(c, SHOW.board || 'Seen from this hide', 1230), 84, 150); c.font = font(400, 44); c.fillStyle = '#5b5340';
-      if (!CLIPS.length) { c.fillText('The first bird clips are on their way.', 84, 240); c.fillText('Until then, enjoy the painted wetland.', 84, 300); return; }
-      CLIPS.slice(0, 12).forEach((b, i) => { const x = 84 + (i > 5 ? 640 : 0), y = 246 + (i % 6) * 78, cw = CLIPS.length > 6 ? 590 : 1200; c.fillStyle = '#2a261b'; c.font = font(600, 48); c.fillText(fit(c, b.name || 'Bird clip', cw), x, y); });
+    board(1.5, 1.62, -0.62, 1.62, 1000, (c, w, h) => {
+      c.fillStyle = '#4a3823'; c.fillRect(0, 0, w, h); c.fillStyle = '#f1ead8'; c.fillRect(24, 24, w - 48, h - 48); c.fillStyle = '#2a261b'; c.textBaseline = 'alphabetic';
+      c.font = font(700, 84); c.fillText(fit(c, SHOW.board || 'Seen from this hide', 850), 74, 150); c.font = font(400, 44); c.fillStyle = '#5b5340';
+      if (!CLIPS.length) { c.fillText('The first bird clips are on their way.', 74, 250); c.fillText('Until then, enjoy the painted wetland.', 74, 312); return; }
+      CLIPS.forEach((b, i) => { c.fillStyle = '#2a261b'; c.font = font(600, 52); c.fillText(fit(c, b.name || 'Bird clip', 850), 74, 262 + i * 92); });
     });
+    windows.forEach(w => { if (w.clip) plaque(w.clip.name || 'Bird clip', 1.25, w.g, w.y0 - 0.2); });
   };
   document.fonts.load('700 40px Bri').catch(() => {}).then(() => { makeBoards(); });
 
@@ -201,11 +214,11 @@ function openHide() {
   const wild = new THREE.Group(); scene.add(wild);
   const WATER = -1.1;     // how far below the hut floor the water is
   {
-    const N = 900, geo = new THREE.PlaneGeometry(0.05, 1, 1, 3); geo.translate(0, 0.5, 0);
+    const N = 1500, geo = new THREE.PlaneGeometry(0.05, 1, 1, 3); geo.translate(0, 0.5, 0);
     const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) * (1 - y * 0.85)); p.setZ(i, y * y * 0.18); }
     const reedMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }); reedMat.onBeforeCompile = s => { s.uniforms.uTime = U.uTime; s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.x += sin(uTime*1.1 + instanceMatrix[3].x*1.7 + instanceMatrix[3].z) * .06 * position.y * position.y;'); };
     const reeds = new THREE.InstancedMesh(geo, reedMat, N), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), col = new THREE.Color();
-    for (let i = 0; i < N; i++) { const clump = Math.floor(i / 45), a = -1.75 + 3.5 * ((clump * 0.618) % 1) + (rnd() - .5) * 0.22, r = 5.5 + (clump % 4) * 1.7 + rnd() * 1.2; e.set(0, rnd() * 6.3, 0); q.setFromEuler(e); const h = 1.1 + rnd() * 1.1 + (r - 5) * 0.09; m.compose(new THREE.Vector3(Math.sin(a) * r, WATER, -Math.cos(a) * r), q, new THREE.Vector3(1, h, 1)); reeds.setMatrixAt(i, m); reeds.setColorAt(i, col.setHSL(0.17 + rnd() * 0.07, 0.34, 0.15 + rnd() * 0.13)); }
+    for (let i = 0; i < N; i++) { const clump = Math.floor(i / 45), a = Math.PI * 2 * ((clump * 0.618) % 1) + (rnd() - .5) * 0.22, r = 6.2 + (clump % 4) * 1.6 + rnd() * 1.2; e.set(0, rnd() * 6.3, 0); q.setFromEuler(e); const h = 1.1 + rnd() * 1.1 + (r - 5) * 0.09; m.compose(new THREE.Vector3(Math.sin(a) * r, WATER, -Math.cos(a) * r), q, new THREE.Vector3(1, h, 1)); reeds.setMatrixAt(i, m); reeds.setColorAt(i, col.setHSL(0.17 + rnd() * 0.07, 0.34, 0.15 + rnd() * 0.13)); }
     reeds.frustumCulled = false; wild.add(reeds);
   }
   const feather = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide, ...o });
@@ -233,69 +246,61 @@ function openHide() {
   };
 
   // ---------------------------------------------------------------- light: it all comes in through the slots
-  scene.add(new THREE.HemisphereLight(0xfff0d8, 0x5b452c, 0.95)); const day = new THREE.PointLight(0xffdcae, 9, 9, 1.6); day.position.set(0, 1.55, FRONT + 0.45); scene.add(day); const sunLight = new THREE.DirectionalLight(0xffe2b8, 1.1); sunLight.position.set(-3, 4, 5); wild.add(sunLight);
+  scene.add(new THREE.HemisphereLight(0xfff0d8, 0x5b452c, 0.95)); const day = new THREE.PointLight(0xffdcae, 11, 11, 1.5); day.position.set(0, 1.7, -IN + 0.6); scene.add(day); const sunLight = new THREE.DirectionalLight(0xffe2b8, 0.55); sunLight.position.set(-3, 4, 5); scene.add(sunLight);
   const dayBase = new THREE.Color(0xffdcae), dayNow = new THREE.Color();
-  function readHaze() {       // copy the clip at thumbnail size: it colours the sky around the clip and the light inside the hut
-    try { const n = set.length; set.forEach((_, i) => hctx.drawImage(videos[i], i * haze.width / n, 0, haze.width / n, haze.height)); const d = hctx.getImageData(0, 0, haze.width, haze.height).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } const t = d.length / 4 * 255; dayNow.setRGB(0.25 + r / t, 0.25 + g / t, 0.25 + b / t, THREE.SRGBColorSpace); hazeTex.needsUpdate = true; } catch (e) { dayNow.copy(dayBase); }
+  function readHaze(w) {       // copy the clip at thumbnail size: it is the blur around the clip, and the colour of the light it throws into the hut
+    try { w.hctx.drawImage(w.v, 0, 0, 14, 14); w.hazeTex.needsUpdate = true; if (w !== facing) return; const d = w.hctx.getImageData(0, 0, 14, 14).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } const t = d.length / 4 * 255; dayNow.setRGB(0.25 + r / t, 0.25 + g / t, 0.25 + b / t, THREE.SRGBColorSpace); } catch (e) { dayNow.copy(dayBase); }
   }
 
   // ---------------------------------------------------------------- clips
-  // Clips are shown in sets: a wide or 360° clip is a set by itself, and up to three tall clips in a row share one, each with its own stretch of the view.
-  let sets = [], set = [], setAt = 0, face = 0, setTime = 0, ready = false, wantPlay = !reduceMotion, soundOn = false, yawGoal = null;
-  const makeSets = () => { sets = []; CLIPS.forEach(c => { const last = sets[sets.length - 1]; if (c.shape === 'tall' && last && last[0].shape === 'tall' && last.length < 3) last.push(c); else sets.push([c]); }); };
+  // Only the windows in view play, and a clip is fetched when you first come near to facing it, so phones never have to run them all at once.
+  const shown = windows.filter(w => w.clip); let facing = null, wantPlay = !reduceMotion, soundOn = false, yawGoal = null;
   const label = (name, text) => { if ($('name').textContent !== name) $('name').textContent = name; if ($('about').textContent !== text) $('about').textContent = text; $('about').hidden = !text; };
-  const playing = () => videos.slice(0, set.length), paused = () => set.length ? playing().every(v => v.paused) : !wantPlay;
-  const panelYaw = i => -(i - (set.length - 1) / 2) * U.uArc.value.x;
-  function playIcon() { const p = paused(); $('play').setAttribute('aria-label', p ? 'Play' : 'Pause'); $('play-icon').setAttribute('d', p ? 'M7 5l12 7-12 7z' : 'M8 5v14M16 5v14'); }
-  const start = () => { if (wantPlay) playing().forEach(v => v.play().catch(playIcon)); };      // some phones only allow this after a tap; see pointerdown
-  function setFace(i) {       // the clip you are looking at: its name is on the label, and it is the one you hear
-    face = clamp(i, 0, set.length - 1); const c = set[face]; label(c.name || 'Bird clip', about(c));
-    $('sound').hidden = !set.some(c => c.sound); videos.forEach((v, k) => { v.muted = !(soundOn && k === face && c.sound); });
+  const stuck = () => shown.some(w => w.near && w.blocked);
+  function playIcon() { const p = !wantPlay || stuck(); $('play').setAttribute('aria-label', p ? 'Play' : 'Pause'); $('play-icon').setAttribute('d', p ? 'M7 5l12 7-12 7z' : 'M8 5v14M16 5v14'); }
+  const run = w => { w.v.play().then(() => { w.blocked = false; playIcon(); }, e => { if (e.name === 'NotAllowedError') { w.blocked = true; playIcon(); } }); };      // some phones only allow this after a tap; see pointerdown
+  const start = () => shown.forEach(w => { if (w.near && !w.bad) run(w); });
+  function setFacing(w) {       // the window you are looking at: its name is on the label, and it is the one you hear
+    facing = w; const c = w && w.clip;
+    if (c) label(c.name || 'Bird clip', w.bad ? 'This clip could not be played here. Please try again later.' : about(c)); else label(TITLE, CLIPS.length ? 'Turn around to find a bird in every window.' : 'A painted wetland for now. Real bird clips are coming soon.');
+    $('sound').hidden = !shown.some(x => x.clip.sound); shown.forEach(x => { x.v.muted = !(soundOn && x === w && x.clip.sound); }); if (w && w.ready) readHaze(w);
   }
-  function showSet(i, panel) {
-    setAt = (i + sets.length) % sets.length; set = sets[setAt]; ready = false; setTime = 0;
-    const n = set.length, tall = set[0].shape === 'tall'; U.uN.value = n; U.uRound.value = set[0].shape === '360' ? 1 : 0;
-    if (tall) U.uArc.value.set(n > 1 ? 0.66 : 0.82, (n > 1 ? 0.66 : 0.82) * 16 / 9);
-    videos.forEach((v, k) => { const c = set[k]; if (!c) { v.pause(); v.removeAttribute('src'); v.load(); return; } v.loop = tall || sets.length === 1; v.src = c.video; v.load(); });
-    setFace(panel === undefined ? n >> 1 : panel); start();
-  }
-  function showPainted(text) { set = []; ready = false; ['prev', 'next', 'sound'].forEach(id => $(id).hidden = true); label(TITLE, text); }
-  function step(way) {        // the arrows: turn to the next clip, or bring in the next set
-    const i = face + way; if (i >= 0 && i < set.length) setFace(i); else if (sets.length > 1) showSet(setAt + way, way > 0 ? 0 : sets[(setAt + way + sets.length) % sets.length].length - 1); else setFace(way > 0 ? 0 : set.length - 1);
-    yawGoal = panelYaw(face);
-  }
-  videos.forEach((v, k) => {
-    v.addEventListener('loadeddata', () => {
-      if (!set[k] || !playing().every(x => x.readyState >= 2)) return;
-      const aspect = v.videoWidth / v.videoHeight || 16 / 9; if (set.length === 1) { const arc = Math.min(2.1, aspect * 1.45); U.uArc.value.set(arc, arc / aspect); } else U.uArc.value.y = U.uArc.value.x / aspect;
-      ready = true; texs.forEach((t, i) => { if (i < set.length) t.needsUpdate = true; }); readHaze();
-    });
-    ['play', 'pause'].forEach(e => v.addEventListener(e, playIcon));
-    v.addEventListener('ended', () => { if (set.length) showSet(setAt + 1); });
-    v.addEventListener('error', () => {       // leave a clip that cannot be played out of the exhibition
-      const c = set[k]; if (!c || !v.getAttribute('src')) return; console.warn('Could not play', c.video, v.error && v.error.message);
-      CLIPS = CLIPS.filter(x => x !== c); makeSets(); if (sets.length) showSet(Math.min(setAt, sets.length - 1)); else showPainted('The clips could not be played here, so this is a painted wetland. Please try again later.');
-    });
+  shown.forEach(w => {
+    w.v.addEventListener('loadeddata', () => { const width = w.w * (STAND + BEYOND) / STAND, aspect = w.v.videoWidth / w.v.videoHeight || 16 / 9, tallest = (w.y1 - w.y0) * (STAND + BEYOND) / STAND; const k = Math.max(width, tallest * aspect * 0.9); w.u.uSize.value.set(k, k / aspect); w.tex.needsUpdate = true; readHaze(w); w.ready = true; });
+    w.v.addEventListener('error', () => { if (!w.v.getAttribute('src')) return; console.warn('Could not play', w.clip.video, w.v.error && w.v.error.message); w.bad = true; w.ready = false; if (w === facing) setFacing(w); });
   });
-  makeSets(); $('play').hidden = false; if (CLIPS.length > 1) ['prev', 'next'].forEach(id => $(id).hidden = false);
-  if (sets.length) showSet(0); else showPainted('A painted wetland for now. Real bird clips are coming soon.');
-  playIcon();
+  function watchClips() {       // start the clips that come into view, rest the others
+    const half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect); let best = null, bestA = 9;
+    const offTo = g => { const a = Math.atan2(pos.x - g.position.x, pos.z - g.position.z) - yaw; return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); };      // how far you would have to turn to face a wall
+    windows.forEach(w => {
+      const off = offTo(w.g); if (off < bestA) { bestA = off; best = w; }
+      if (!w.v || w.bad) return;
+      if (off < half + 1.1 && !w.v.getAttribute('src')) { w.v.src = w.clip.video; w.v.load(); }
+      const near = off < half + 0.4; if (near !== w.near) { w.near = near; if (near && wantPlay) run(w); else if (!near) w.v.pause(); }
+    });
+    if (bestA > 0.75 || offTo(walls[0]) < bestA) best = null; if (best !== facing) setFacing(best);
+  }
+  const spotOf = (w, close) => { const r = (IN - (close ? 0.75 : STAND)) / IN; return { x: w.g.position.x * r, z: w.g.position.z * r }; };
+  function goTo(w) { goal = spotOf(w, zoomed); yawGoal = w.yaw; }
+  function step(way) { const from = shown.indexOf(facing); goTo(shown[from < 0 ? (way > 0 ? 0 : shown.length - 1) : (from + way + shown.length) % shown.length]); }
+  $('play').hidden = false; if (shown.length > 1) ['prev', 'next'].forEach(id => $(id).hidden = false);
+  setFacing(null); playIcon();
   $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
-  $('play').onclick = () => { wantPlay = paused(); if (wantPlay) start(); else playing().forEach(v => v.pause()); playIcon(); };
-  $('sound').onclick = () => { soundOn = !soundOn; $('sound').setAttribute('aria-pressed', String(soundOn)); setFace(face); };
+  $('play').onclick = () => { wantPlay = !wantPlay || stuck(); if (wantPlay) start(); else shown.forEach(w => w.v.pause()); playIcon(); };
+  $('sound').onclick = () => { soundOn = !soundOn; $('sound').setAttribute('aria-pressed', String(soundOn)); setFacing(facing); };
 
   // ---------------------------------------------------------------- looking, walking, binoculars
-  const pos = { x: 0, z: -0.35 }; let yaw = 0, pitch = 0.02, zoomed = false, zoom = 2.2, fovNow = 64, goal = null, leaving = false; const keys = {};
+  const first = shown.length ? shown[(shown.length - 1) >> 1] : windows[(windows.length - 1) >> 1], pos = spotOf(first); let yaw = first.yaw, pitch = 0, zoomed = false, zoom = 1.5, fovNow = 64, goal = null, leaving = false; const keys = {};
   const baseFov = () => innerHeight > innerWidth ? 78 : 64;
-  function setBino(on) { zoomed = on; $('bino').setAttribute('aria-pressed', String(on)); $('mask').classList.toggle('on', on); bino.visible = !on; if (on) { goal = { x: clamp(pos.x, -2.9, 2.9), z: FRONT - 0.3 }; if (Math.abs(yaw) > 1.1) yaw = 0; } else if (pos.z < FRONT + 0.5) { pos.z = FRONT + 0.5; goal = null; } }
+  function setBino(on) { zoomed = on; $('bino').setAttribute('aria-pressed', String(on)); $('mask').classList.toggle('on', on); bino.visible = !on; if (on) { goal = spotOf(facing || first, true); if (!facing) yawGoal = first.yaw; } else if (facing) goal = spotOf(facing); }
   $('bino').onclick = () => setBino(!zoomed);
-  function leave(e) { if (e && (e.ctrlKey || e.metaKey || e.shiftKey)) return; if (e) e.preventDefault(); if (leaving) return; leaving = true; videos.forEach(v => v.pause()); $('fade').querySelector('b').textContent = 'Back to the snacks…'; $('fade').querySelector('div').lastChild.textContent = ''; $('fade').classList.remove('gone'); setTimeout(() => { location.href = 'virtual-snack-shop.html?from=hide'; }, reduceMotion ? 0 : 650); }
+  function leave(e) { if (e && (e.ctrlKey || e.metaKey || e.shiftKey)) return; if (e) e.preventDefault(); if (leaving) return; leaving = true; shown.forEach(w => w.v.pause()); $('fade').querySelector('b').textContent = 'Back to the snacks…'; $('fade').querySelector('div').lastChild.textContent = ''; $('fade').classList.remove('gone'); setTimeout(() => { location.href = 'virtual-snack-shop.html?from=hide'; }, reduceMotion ? 0 : 650); }
   $('leave').onclick = leave;
   addEventListener('pageshow', e => { if (e.persisted) { leaving = false; $('fade').classList.add('gone'); start(); } });
   const ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
   const pick = (x, y) => { ray.setFromCamera(v2.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), camera); const h = ray.intersectObjects(clickable.concat(solid), false)[0]; return h ? { ...h.object.userData, point: h.point } : null; };
   const fingers = new Map(); let moved = 0, pinch = 0;
-  canvas.addEventListener('pointerdown', e => { if (wantPlay && paused()) start(); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size === 1) moved = 0; pinch = 0; $('tip').hidden = true; canvas.setPointerCapture(e.pointerId); canvas.classList.add('dragging'); });
+  canvas.addEventListener('pointerdown', e => { if (wantPlay && stuck()) start(); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size === 1) moved = 0; pinch = 0; $('tip').hidden = true; canvas.setPointerCapture(e.pointerId); canvas.classList.add('dragging'); });
   canvas.addEventListener('pointermove', e => {
     const f = fingers.get(e.pointerId);
     if (!f) { if (e.pointerType === 'mouse') { const h = zoomed ? null : pick(e.clientX, e.clientY), t = $('tip'); t.hidden = !(h && h.act); canvas.style.cursor = h && h.act ? 'pointer' : ''; if (h && h.act) { t.textContent = h.tip; t.style.left = clamp(e.clientX + 14, 4, innerWidth - t.offsetWidth - 4) + 'px'; t.style.top = e.clientY + 16 + 'px'; } } return; }
@@ -303,9 +308,9 @@ function openHide() {
     if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) zoomBy(d / pinch); pinch = d; return; }
     if (moved > 6) { yawGoal = null; const k = 0.0052 * fovNow / 64; yaw += dx * k; pitch = clamp(pitch + dy * k, -1.1, 1.1); }
   });
-  const lift = e => { if (!fingers.delete(e.pointerId)) return; canvas.classList.remove('dragging'); if (fingers.size || moved > 6 || e.type !== 'pointerup') { if (fingers.size) moved = 99; return; } const h = pick(e.clientX, e.clientY); if (zoomed || !h) return; if (h.act === 'leave') leave(); else if (h.act === 'bino') setBino(true); else if (h.floor) goal = { x: h.point.x, z: h.point.z }; };
+  const lift = e => { if (!fingers.delete(e.pointerId)) return; canvas.classList.remove('dragging'); if (fingers.size || moved > 6 || e.type !== 'pointerup') { if (fingers.size) moved = 99; return; } const h = pick(e.clientX, e.clientY); if (zoomed || !h) return; if (h.act === 'leave') leave(); else if (h.act === 'bino') setBino(true); else if (h.act === 'window') goTo(h.w); else if (h.floor) goal = { x: h.point.x, z: h.point.z }; };
   canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift); canvas.addEventListener('pointerleave', () => { $('tip').hidden = true; });
-  function zoomBy(k) { if (!zoomed) { if (k > 1.02) setBino(true); return; } zoom = clamp(zoom * k, 1.6, 7); if (zoom <= 1.6 && k < 1) { zoom = 2.2; setBino(false); } }
+  function zoomBy(k) { if (!zoomed) { if (k > 1.02) setBino(true); return; } zoom = clamp(zoom * k, 1.2, 7); if (zoom <= 1.2 && k < 1) { zoom = 1.5; setBino(false); } }
   canvas.addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(-clamp(e.deltaY, -120, 120) * 0.0016)); }, { passive: false });
   addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (k === 'escape') setBino(false); if (k === 'b' && !e.repeat) setBino(!zoomed); if (document.activeElement === canvas || document.activeElement === document.body) { keys[k] = true; if (k.startsWith('arrow')) e.preventDefault(); } });
   addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -315,27 +320,28 @@ function openHide() {
   }
   addEventListener('resize', size); size();
 
-  const clock = new THREE.Clock(); let first = true, wildT = 3, frame = 0;
+  const clock = new THREE.Clock(); let opening = true, wildT = 3, frame = 0;
   function tick() {
     requestAnimationFrame(tick); const dt = Math.min(clock.getDelta(), 0.1), ease = k => reduceMotion ? 1 : 1 - Math.exp(-dt * k);
     const f = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), r = (keys.d ? 1 : 0) - (keys.a ? 1 : 0), turn = (keys.arrowleft ? 1 : 0) - (keys.arrowright ? 1 : 0); if (turn) { yaw += turn * 1.6 * dt * fovNow / 64; yawGoal = null; }
     if (yawGoal !== null) { const off = Math.atan2(Math.sin(yawGoal - yaw), Math.cos(yawGoal - yaw)); yaw += off * ease(5); if (Math.abs(off) < 0.004) yawGoal = null; }
-    else if (set.length > 1) { const a = Math.atan2(Math.sin(yaw), Math.cos(yaw)), i = clamp(Math.round(-a / U.uArc.value.x + (set.length - 1) / 2), 0, set.length - 1); if (i !== face && Math.abs(a) < 1.6) setFace(i); }
-    if (set.length > 1 && sets.length > 1 && ready && !paused() && !zoomed && (setTime += dt) > 45) showSet(setAt + 1, face);      // a fresh set every 45 seconds
     if ((f || r) && !zoomed) { goal = null; const s = 1.9 * dt / Math.hypot(f, r); pos.x += (-Math.sin(yaw) * f + Math.cos(yaw) * r) * s; pos.z += (-Math.cos(yaw) * f - Math.sin(yaw) * r) * s; }
     if (goal) { pos.x += (goal.x - pos.x) * ease(4); pos.z += (goal.z - pos.z) * ease(4); if (Math.hypot(goal.x - pos.x, goal.z - pos.z) < 0.01) goal = null; }
-    pos.x = clamp(pos.x, -HW + 0.45, HW - 0.45); pos.z = clamp(pos.z, zoomed ? FRONT - 0.3 : FRONT + 0.5, BACK - 0.5);      // the binoculars reach out through the slot, so no post is in the way
+    { const d = Math.hypot(pos.x, pos.z) || 0.001, min = BENCH + 0.22; if (d < min) { pos.x *= min / d; pos.z *= min / d; } }      // round the bench, not through it
+    walls.forEach(g => { const nx = g.position.x / IN, nz = g.position.z / IN, over = pos.x * nx + pos.z * nz - (IN - 0.5); if (over > 0) { pos.x -= nx * over; pos.z -= nz * over; } });
     const want = zoomed ? baseFov() / zoom : baseFov(); fovNow += (want - fovNow) * ease(9); camera.fov = fovNow; camera.updateProjectionMatrix();
     camera.position.set(pos.x, EYE, pos.z); camera.rotation.set(pitch, yaw, 0);
-    U.uMix.value = clamp(U.uMix.value + (ready ? 1 : -1) * (reduceMotion ? 1 : dt * 1.6), 0, 1); wild.visible = U.uMix.value < 0.5;
+    camera.updateMatrixWorld(); watchClips();
+    shown.forEach(w => { w.u.uMix.value = clamp(w.u.uMix.value + (w.ready ? 1 : -1) * (reduceMotion ? 1 : dt * 1.6), 0, 1); w.u.uEye.value.copy(camera.position); w.g.worldToLocal(w.u.uEye.value); });
+    wild.visible = shown.length < windows.length || shown.some(w => w.u.uMix.value < 1);
     if (wantPlay) wildT += dt; U.uTime.value = wildT; if (wild.visible) animateWild(wildT);
-    if (ready && !paused() && frame++ % 6 === 0) readHaze();
-    day.color.lerp(ready ? dayNow : dayBase, ease(3));
+    if (frame++ % 6 === 0) shown.forEach(w => { if (w.ready && w.near && !w.v.paused) readHaze(w); });
+    day.color.lerp(facing && facing.ready ? dayNow : dayBase, ease(3)); { const w = facing || first, r = (IN - 0.6) / IN; day.position.x += (w.g.position.x * r - day.position.x) * ease(4); day.position.z += (w.g.position.z * r - day.position.z) * ease(4); }
     renderer.render(scene, camera);
-    if (first) { first = false; $('fade').classList.add('gone'); window.__hideReady = true; }
+    if (opening) { opening = false; $('fade').classList.add('gone'); window.__hideReady = true; }
   }
   tick();
-  if (new URLSearchParams(location.search).has('debug')) window.__dbg = { pos, videos, U, renderer, clickable, camera, THREE, look: (y, p, x, z) => { yaw = y; pitch = p; if (x !== undefined) { pos.x = x; pos.z = z; } }, setBino, at: () => CLIPS.indexOf(set[face]), sets: () => sets.map(s => s.length), ready: () => ready && U.uMix.value === 1, get yaw() { return yaw; } };
+  if (new URLSearchParams(location.search).has('debug')) window.__dbg = { pos, windows, step, renderer, clickable, camera, THREE, look: (y, p, x, z) => { yaw = y; pitch = p; if (x !== undefined) { pos.x = x; pos.z = z; } }, setBino, at: () => shown.indexOf(facing), ready: () => shown.filter(w => w.near).every(w => w.ready && w.u.uMix.value === 1), stop: () => { goal = yawGoal = null; }, get yaw() { return yaw; } };
 }
 </script>
 </body>

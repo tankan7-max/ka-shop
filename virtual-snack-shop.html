@@ -1641,7 +1641,7 @@ function startWorld(THREE) {
   }, undefined, () => console.info('The portrait could not be loaded; leaving the back wall bare.'));
 
   // The back door to the bird hide (bird-hide.html), on the back wall beside the portrait. Clicking it walks you there, opens it and changes page.
-  const hideDoor = { x: 2.05, z: -HALF_D + 0.07, spot: { x: 2.05, z: -HALF_D + 1.4 } };
+  const hideDoor = { x: 3.1, z: -HALF_D + 0.07, spot: { x: 3.1, z: -HALF_D + 1.4 } };
   {
     const g = new THREE.Group(); g.position.set(hideDoor.x, 0, hideDoor.z); scene.add(g);
     const wood = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); for (let i = 0; i < h / 7; i++) { ctx.fillStyle = `rgba(30,16,4,${0.05 + (i * 37 % 10) / 90})`; ctx.fillRect(x, y + (i * 53 % h), w, 2); } };
@@ -1659,7 +1659,8 @@ function startWorld(THREE) {
       wood(ctx, 0, 410, w, 44, '#5f4226'); wood(ctx, 0, 620, w, 44, '#5f4226'); ctx.fillStyle = '#e9c46a'; ctx.beginPath(); ctx.arc(w - 34, 384, 13, 0, 7); ctx.fill();
     }) })); leaf.position.set(0.57, 1.1, 0); hinge.add(leaf);
     const sign = plane(1.5, 0.36, flat(signTexture('Bird hide', '#5a4028', 640, 154))); sign.position.set(0, 2.53, 0.03); g.add(sign);
-    hideDoor.parts = [way, leaf, sign]; hideDoor.parts.forEach(m => { m.userData.hide = true; });
+    const arrow = plane(0.8, 0.22, flat(signTexture('Bird hide →', '#5a4028', 640, 176))); arrow.position.set(1.42 - hideDoor.x, 1.62, 0.02); g.add(arrow);   // the door itself is hidden behind the back shelf from the aisle, so a small sign points to it
+    hideDoor.parts = [way, leaf, sign, arrow]; hideDoor.parts.forEach(m => { m.userData.hide = true; });
   }
   let hideOpening = false;
   function enterHide() {
