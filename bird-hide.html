@@ -71,10 +71,10 @@
 <script type="module">
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-// The exhibition: birds.json holds the title, the notice board's heading and the clips. Each clip: { name, latin, place, video, shape, sound }.
-// "video" is a file in this repository (or an address that lets other sites read it). shape is "wide" (default) or "tall" (a phone held
-// upright). "sound": true adds the sound button. Every clip gets its own window in its own wall, so the hut has one side more than there are
-// clips (the door's): at least 6 sides and at most 9, which makes 8 clips the limit. Windows without a clip look out on a painted wetland.
+// The exhibition: birds.json holds the title, the notice board's heading and the clips. Each clip: { name, latin, place, video, sound }.
+// "video" is a file in this repository (or an address that lets other sites read it); wide and tall clips both work. "sound": true adds the
+// sound button. Every clip gets its own window in its own wall, so the hut has one side more than there are clips (the door's): at least 6
+// sides and at most 9, which makes 8 clips the limit. Windows without a clip look out on a painted wetland.
 let SHOW = {}, CLIPS = [];
 try { const r = await fetch('birds.json', { cache: 'no-cache' }); if (r.ok) SHOW = await r.json() || {}; CLIPS = (SHOW.clips || []).filter(c => c && typeof c.video === 'string' && c.video && !c.hidden).slice(0, 8); } catch (e) { console.warn('birds.json could not be read; showing the painted wetland.', e); }
 const TITLE = SHOW.title || 'The Bird Hide'; $('name').textContent = TITLE; document.title = TITLE + ' · Virtual Snack Shop';
@@ -96,7 +96,8 @@ function openHide() {
   const canvas = $('view'), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(64, 1, 0.05, 120); camera.rotation.order = 'YXZ';
   // The hut, in metres: a regular polygon round (0, 0). Wall 0 (the door) is behind you (+z); the windows follow clockwise, walls 1 to SIDES - 1.
   const SIDES = clamp(CLIPS.length + 1, 6, 9), STEP = Math.PI * 2 / SIDES, IN = Math.max(3.5, 1.55 / Math.tan(STEP / 2)), SIDE = 2 * IN * Math.tan(STEP / 2), CORNER = IN / Math.cos(STEP / 2);
-  const H = 3.0, EYE = 1.6, STAND = 2.5, BEYOND = 1.6;      // wall height, eye height, how far from a window you stand, and how far behind the glass its clip hangs
+  const H = 3.0, EYE = 1.6, CLOSE = 0.78, BACKOFF = 2.6, BEYOND = 3;      // wall height, eye height, how far from a window you stand when you look out and when you come in, and how far outside the clip hangs
+  const SLOT_W = 2.6, SLOT0 = 1.14, SLOT1 = 2.1;            // the viewing slots: wide and short, so the whole picture only opens up when you stand right in front
   const wallAngle = k => Math.PI + k * STEP;                // clockwise from -z, seen from above
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso; return t; };
@@ -150,9 +151,9 @@ function openHide() {
   const walls = Array.from({ length: SIDES }, (_, k) => { const g = new THREE.Group(), a = wallAngle(k); g.position.set(Math.sin(a) * IN, 0, -Math.cos(a) * IN); g.rotation.y = -a; scene.add(g); g.updateMatrixWorld(); return g; });
   const wallBox = (w, h, x, y, to) => solid.push(box(w, h, 0.12, x, y, -0.06, wm(w, h), to));
   const plaque = (text, w, to, y) => { const px = 768, m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 7), new THREE.MeshBasicMaterial({ map: canvasTex(px, Math.round(px / 7), (c, W, h) => { c.fillStyle = '#d9cfb4'; c.fillRect(0, 0, W, h); c.fillStyle = '#2a261b'; c.textAlign = 'center'; c.textBaseline = 'middle'; let size = 62; do c.font = font(700, size); while (c.measureText(text).width > W - 50 && (size -= 3) > 30); c.fillText(text, W / 2, h / 2 + 3); }) })); m.position.set(0, y, 0.012); to.add(m); };
-  const windows = [];
+  const windows = [], HAZE = 64;
   for (let k = 1; k < SIDES; k++) {
-    const g = walls[k], clip = CLIPS[k - 1] || null, tall = clip && clip.shape === 'tall', w = tall ? 1.66 : 2.5, y0 = tall ? 0.66 : 0.9, y1 = tall ? 2.7 : 2.36, side = (SIDE - w) / 2;
+    const g = walls[k], clip = CLIPS[k - 1] || null, w = SLOT_W, y0 = SLOT0, y1 = SLOT1, side = (SIDE - w) / 2;
     wallBox(SIDE, y0, 0, y0 / 2, g); wallBox(SIDE, H - y1, 0, (H + y1) / 2, g); [-1, 1].forEach(s => wallBox(side, y1 - y0, s * (w + side) / 2, (y0 + y1) / 2, g));
     [-1, 1].forEach(s => box(0.09, y1 - y0 + 0.18, 0.1, s * (w / 2 + 0.045), (y0 + y1) / 2, 0.02, beam, g)); box(w, 0.09, 0.1, 0, y1 + 0.045, 0.02, beam, g);
     solid.push(box(w + 0.34, 0.05, 0.3, 0, y0 - 0.025, 0.1, wm(w, 0.3), g));       // the elbow shelf
@@ -165,21 +166,24 @@ function openHide() {
   for (let k = 0; k < SIDES; k++) { const a = wallAngle(k) + STEP / 2, r = box(0.11, 0.13, Math.hypot(CORNER, PEAK - H), Math.sin(a) * CORNER / 2, (H + PEAK) / 2 - 0.07, -Math.cos(a) * CORNER / 2, beam); r.lookAt(0, PEAK - 0.07, 0); }
   const BENCH = 0.46; { const seat = new THREE.Mesh(new THREE.CylinderGeometry(BENCH, BENCH, 0.07, SIDES), wood(floorTex, 2, 2)), leg = new THREE.Mesh(new THREE.CylinderGeometry(BENCH * 0.72, BENCH * 0.8, 0.42, SIDES), beam); seat.position.y = 0.45; leg.position.y = 0.21; scene.add(seat, leg); solid.push(seat); }
 
-  // Each window looks out on its own clip only. The glass works out where your line of sight would meet a picture hanging a little way
-  // behind it, so the view shifts as you move. Around the picture the clip carries on as a soft blur of its own colours.
+  // Each window looks out on its own clip only. The glass works out where your line of sight would meet a huge picture hanging well outside,
+  // so from the middle of the room you see a slice of it and up close all of it. Beside the picture the clip carries on, mirrored and more and
+  // more out of focus.
   windows.filter(w => w.clip).forEach(w => {
     const v = document.createElement('video'); Object.assign(v, { muted: true, playsInline: true, loop: true, crossOrigin: 'anonymous', preload: 'auto' }); v.setAttribute('playsinline', '');
-    const tex = new THREE.VideoTexture(v); tex.generateMipmaps = false; const haze = document.createElement('canvas'); haze.width = haze.height = 14; const hazeTex = new THREE.CanvasTexture(haze); hazeTex.generateMipmaps = false; hazeTex.minFilter = THREE.LinearFilter;
+    const tex = new THREE.VideoTexture(v); tex.generateMipmaps = false; const haze = document.createElement('canvas'); haze.width = haze.height = HAZE; const hazeTex = new THREE.CanvasTexture(haze); hazeTex.minFilter = THREE.LinearMipmapLinearFilter;
     const u = { uV: { value: tex }, uHaze: { value: hazeTex }, uMix: { value: 0 }, uEye: { value: new THREE.Vector3() }, uSize: { value: new THREE.Vector2(1, 1) }, uMid: { value: (w.y0 + w.y1) / 2 } };
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(w.w, w.y1 - w.y0), new THREE.ShaderMaterial({ transparent: true, uniforms: u,
       vertexShader: 'varying vec3 vP; uniform float uMid; void main(){ vP = position + vec3(0., uMid, -.1); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: `
         precision highp float; varying vec3 vP; uniform sampler2D uV, uHaze; uniform float uMix, uMid; uniform vec3 uEye; uniform vec2 uSize;
-        vec3 hazeAt(vec2 p){ p = abs(mod(p + 1., 2.) - 1.); p = clamp(p, .04, .96); vec2 o = vec2(.045); return (texture2D(uHaze, p)*2. + texture2D(uHaze, p+o) + texture2D(uHaze, p-o) + texture2D(uHaze, p+vec2(o.x,-o.y)) + texture2D(uHaze, p+vec2(-o.x,o.y))).rgb / 6.; }
+        vec3 soft(vec2 p, float lod){ vec2 o = vec2(exp2(lod) * .5 / 64.); vec3 c = vec3(0.);
+          for (int i = 0; i < 9; i++) { vec2 q = p + o * vec2(mod(float(i), 3.) - 1., floor(float(i) / 3.) - 1.); c += texture2DLodEXT(uHaze, abs(mod(q + 1., 2.) - 1.), lod).rgb; } return c / 9.; }
         void main(){
           vec3 d = vP - uEye; vec3 hit = uEye + d * ((-${BEYOND.toFixed(2)} - uEye.z) / min(d.z, -.001));
           vec2 uv = (hit.xy - vec2(0., uMid)) / uSize + .5, e = min(uv, 1. - uv) * uSize, away = max(abs(uv - .5) - .5, 0.) * uSize;
-          gl_FragColor = vec4(mix(hazeAt(uv) * (1. - .5*smoothstep(0., 2.5, length(away))), texture2D(uV, clamp(uv, 0., 1.)).rgb, smoothstep(0., .16, min(e.x, e.y))), uMix);      // clip colours pass straight through, unchanged
+          float far = length(away); vec3 c = texture2D(uV, clamp(uv, 0., 1.)).rgb, around = soft(uv, mix(.8, 3.4, smoothstep(0., 1.3, far))) * (1. - .45*smoothstep(.4, 5., far));
+          gl_FragColor = vec4(mix(around, c, smoothstep(0., .35, min(e.x, e.y))), uMix);      // clip colours pass straight through, unchanged
         }` }));
     glass.position.set(0, u.uMid.value, -0.1); glass.userData = { act: 'window', w, tip: w.clip.name || 'Bird clip' }; w.g.add(glass);
     Object.assign(w, { v, tex, haze, hctx: haze.getContext('2d', { willReadFrequently: true }), hazeTex, u, glass, ready: false, bad: false });
@@ -249,7 +253,7 @@ function openHide() {
   scene.add(new THREE.HemisphereLight(0xfff0d8, 0x5b452c, 0.95)); const day = new THREE.PointLight(0xffdcae, 11, 11, 1.5); day.position.set(0, 1.7, -IN + 0.6); scene.add(day); const sunLight = new THREE.DirectionalLight(0xffe2b8, 0.55); sunLight.position.set(-3, 4, 5); scene.add(sunLight);
   const dayBase = new THREE.Color(0xffdcae), dayNow = new THREE.Color();
   function readHaze(w) {       // copy the clip at thumbnail size: it is the blur around the clip, and the colour of the light it throws into the hut
-    try { w.hctx.drawImage(w.v, 0, 0, 14, 14); w.hazeTex.needsUpdate = true; if (w !== facing) return; const d = w.hctx.getImageData(0, 0, 14, 14).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } const t = d.length / 4 * 255; dayNow.setRGB(0.25 + r / t, 0.25 + g / t, 0.25 + b / t, THREE.SRGBColorSpace); } catch (e) { dayNow.copy(dayBase); }
+    try { w.hctx.drawImage(w.v, 0, 0, HAZE, HAZE); w.hazeTex.needsUpdate = true; if (w !== facing) return; const d = w.hctx.getImageData(0, 0, HAZE, HAZE).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 64) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } const t = d.length / 64 * 255; dayNow.setRGB(0.25 + r / t, 0.25 + g / t, 0.25 + b / t, THREE.SRGBColorSpace); } catch (e) { dayNow.copy(dayBase); }
   }
 
   // ---------------------------------------------------------------- clips
@@ -262,11 +266,11 @@ function openHide() {
   const start = () => shown.forEach(w => { if (w.near && !w.bad) run(w); });
   function setFacing(w) {       // the window you are looking at: its name is on the label, and it is the one you hear
     facing = w; const c = w && w.clip;
-    if (c) label(c.name || 'Bird clip', w.bad ? 'This clip could not be played here. Please try again later.' : about(c)); else label(TITLE, CLIPS.length ? 'Turn around to find a bird in every window.' : 'A painted wetland for now. Real bird clips are coming soon.');
+    if (c) label(c.name || 'Bird clip', w.bad ? 'This clip could not be played here. Please try again later.' : about(c)); else label(TITLE, CLIPS.length ? 'Step up to a window to look out.' : 'A painted wetland for now. Real bird clips are coming soon.');
     $('sound').hidden = !shown.some(x => x.clip.sound); shown.forEach(x => { x.v.muted = !(soundOn && x === w && x.clip.sound); }); if (w && w.ready) readHaze(w);
   }
   shown.forEach(w => {
-    w.v.addEventListener('loadeddata', () => { const width = w.w * (STAND + BEYOND) / STAND, aspect = w.v.videoWidth / w.v.videoHeight || 16 / 9, tallest = (w.y1 - w.y0) * (STAND + BEYOND) / STAND; const k = Math.max(width, tallest * aspect * 0.9); w.u.uSize.value.set(k, k / aspect); w.tex.needsUpdate = true; readHaze(w); w.ready = true; });
+    w.v.addEventListener('loadeddata', () => { const aspect = w.v.videoWidth / w.v.videoHeight || 16 / 9, wide = aspect < 1 ? 3.6 : 8; w.u.uSize.value.set(wide, wide / aspect); w.tex.needsUpdate = true; readHaze(w); w.ready = true; });
     w.v.addEventListener('error', () => { if (!w.v.getAttribute('src')) return; console.warn('Could not play', w.clip.video, w.v.error && w.v.error.message); w.bad = true; w.ready = false; if (w === facing) setFacing(w); });
   });
   function watchClips() {       // start the clips that come into view, rest the others
@@ -280,8 +284,8 @@ function openHide() {
     });
     if (bestA > 0.75 || offTo(walls[0]) < bestA) best = null; if (best !== facing) setFacing(best);
   }
-  const spotOf = (w, close) => { const r = (IN - (close ? 0.75 : STAND)) / IN; return { x: w.g.position.x * r, z: w.g.position.z * r }; };
-  function goTo(w) { goal = spotOf(w, zoomed); yawGoal = w.yaw; }
+  const spotOf = (w, away = CLOSE) => { const r = (IN - away) / IN; return { x: w.g.position.x * r, z: w.g.position.z * r }; };
+  function goTo(w) { goal = spotOf(w); yawGoal = w.yaw; }
   function step(way) { const from = shown.indexOf(facing); goTo(shown[from < 0 ? (way > 0 ? 0 : shown.length - 1) : (from + way + shown.length) % shown.length]); }
   $('play').hidden = false; if (shown.length > 1) ['prev', 'next'].forEach(id => $(id).hidden = false);
   setFacing(null); playIcon();
@@ -290,9 +294,9 @@ function openHide() {
   $('sound').onclick = () => { soundOn = !soundOn; $('sound').setAttribute('aria-pressed', String(soundOn)); setFacing(facing); };
 
   // ---------------------------------------------------------------- looking, walking, binoculars
-  const first = shown.length ? shown[(shown.length - 1) >> 1] : windows[(windows.length - 1) >> 1], pos = spotOf(first); let yaw = first.yaw, pitch = 0, zoomed = false, zoom = 1.5, fovNow = 64, goal = null, leaving = false; const keys = {};
+  const first = shown.length ? shown[(shown.length - 1) >> 1] : windows[(windows.length - 1) >> 1], pos = spotOf(first, BACKOFF); let yaw = first.yaw, pitch = 0, zoomed = false, zoom = 1.8, fovNow = 64, goal = null, leaving = false; const keys = {};
   const baseFov = () => innerHeight > innerWidth ? 78 : 64;
-  function setBino(on) { zoomed = on; $('bino').setAttribute('aria-pressed', String(on)); $('mask').classList.toggle('on', on); bino.visible = !on; if (on) { goal = spotOf(facing || first, true); if (!facing) yawGoal = first.yaw; } else if (facing) goal = spotOf(facing); }
+  function setBino(on) { zoomed = on; $('bino').setAttribute('aria-pressed', String(on)); $('mask').classList.toggle('on', on); bino.visible = !on; if (on) { goal = spotOf(facing || first); if (!facing) yawGoal = first.yaw; } }
   $('bino').onclick = () => setBino(!zoomed);
   function leave(e) { if (e && (e.ctrlKey || e.metaKey || e.shiftKey)) return; if (e) e.preventDefault(); if (leaving) return; leaving = true; shown.forEach(w => w.v.pause()); $('fade').querySelector('b').textContent = 'Back to the snacks…'; $('fade').querySelector('div').lastChild.textContent = ''; $('fade').classList.remove('gone'); setTimeout(() => { location.href = 'virtual-snack-shop.html?from=hide'; }, reduceMotion ? 0 : 650); }
   $('leave').onclick = leave;
@@ -310,7 +314,7 @@ function openHide() {
   });
   const lift = e => { if (!fingers.delete(e.pointerId)) return; canvas.classList.remove('dragging'); if (fingers.size || moved > 6 || e.type !== 'pointerup') { if (fingers.size) moved = 99; return; } const h = pick(e.clientX, e.clientY); if (zoomed || !h) return; if (h.act === 'leave') leave(); else if (h.act === 'bino') setBino(true); else if (h.act === 'window') goTo(h.w); else if (h.floor) goal = { x: h.point.x, z: h.point.z }; };
   canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift); canvas.addEventListener('pointerleave', () => { $('tip').hidden = true; });
-  function zoomBy(k) { if (!zoomed) { if (k > 1.02) setBino(true); return; } zoom = clamp(zoom * k, 1.2, 7); if (zoom <= 1.2 && k < 1) { zoom = 1.5; setBino(false); } }
+  function zoomBy(k) { if (!zoomed) { if (k > 1.02) setBino(true); return; } zoom = clamp(zoom * k, 1.2, 7); if (zoom <= 1.2 && k < 1) { zoom = 1.8; setBino(false); } }
   canvas.addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(-clamp(e.deltaY, -120, 120) * 0.0016)); }, { passive: false });
   addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (k === 'escape') setBino(false); if (k === 'b' && !e.repeat) setBino(!zoomed); if (document.activeElement === canvas || document.activeElement === document.body) { keys[k] = true; if (k.startsWith('arrow')) e.preventDefault(); } });
   addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -341,7 +345,7 @@ function openHide() {
     if (opening) { opening = false; $('fade').classList.add('gone'); window.__hideReady = true; }
   }
   tick();
-  if (new URLSearchParams(location.search).has('debug')) window.__dbg = { pos, windows, step, renderer, clickable, camera, THREE, look: (y, p, x, z) => { yaw = y; pitch = p; if (x !== undefined) { pos.x = x; pos.z = z; } }, setBino, at: () => shown.indexOf(facing), ready: () => shown.filter(w => w.near).every(w => w.ready && w.u.uMix.value === 1), stop: () => { goal = yawGoal = null; }, get yaw() { return yaw; } };
+  if (new URLSearchParams(location.search).has('debug')) window.__dbg = { pos, windows, step, renderer, clickable, camera, THREE, look: (y, p, x, z) => { yaw = y; pitch = p; if (x !== undefined) { pos.x = x; pos.z = z; } }, setBino, at: () => shown.indexOf(facing), ready: () => shown.filter(w => w.near && !w.bad).every(w => w.ready && w.u.uMix.value === 1), stop: () => { goal = yawGoal = null; }, get yaw() { return yaw; } };
 }
 </script>
 </body>
