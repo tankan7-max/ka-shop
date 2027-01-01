@@ -56,6 +56,7 @@
   #view.dragging { cursor: grabbing; }
   #shop, #joystick, #minimap-wrap { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #hover-tip { position: absolute; pointer-events: none; background: rgba(20,26,30,.9); color: #fff; font-size: 13px; padding: 5px 9px; border-radius: 8px; white-space: nowrap; z-index: 2; }
+  #hide-fade { position: absolute; inset: 0; z-index: 30; background: #12110c; opacity: 0; transition: opacity .55s .4s; } #hide-fade.on { opacity: 1; }
   #hover-tip b { color: #ffd54f; margin-left: 6px; }
 
   #splash { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: linear-gradient(160deg, #1b2226, #0b0e10); color: #e8ecee; text-align: center; padding: 24px; transition: opacity .4s; }
@@ -269,6 +270,7 @@
 <main id="shop">
   <canvas id="view" tabindex="0" aria-label="3D view of the shop. Walk with W A S D or the arrow keys, drag to look around, click a snack to see it. Every snack is also in the Browse list."></canvas>
   <div id="hover-tip" hidden></div>
+  <div id="hide-fade" hidden></div>
 </main>
 
 <div id="splash" role="status">
@@ -365,7 +367,7 @@
 
 <nav id="minimap-wrap" class="needs3d" aria-label="Shop map" hidden>
   <canvas id="minimap" title="Shop map — click anywhere to walk there"></canvas>
-  <ul id="map-legend" aria-label="Map key"><li><i style="background:#caa776"></i>Bundles</li><li><i style="background:#2f6f68"></i>Checkout</li><li><i style="background:#2a9d8f"></i>Door</li><li><i class="you"></i>You</li></ul>
+  <ul id="map-legend" aria-label="Map key"><li><i style="background:#caa776"></i>Bundles</li><li><i style="background:#2f6f68"></i>Checkout</li><li><i style="background:#2a9d8f"></i>Door</li><li><i style="background:#8a5a24"></i>Bird hide</li><li><i class="you"></i>You</li></ul>
   <button id="entrance-btn" type="button">Back to entrance</button>
 </nav>
 <div id="joystick" class="needs3d" aria-hidden="true"><i></i></div>
@@ -397,6 +399,7 @@
       <li class="sound"><label><input id="sound-toggle" type="checkbox" checked><span><b>Sound</b>A soft blip (and a buzz on phones) when you add to your cart.</span></label></li>
     </ul>
     <a class="thrift-link" href="thrift.html"><span aria-hidden="true">★</span><span><b>Also: Pre-loved Corner</b>Second-hand goods, each one only once. Walk into the thrift shop →</span></a>
+    <a class="thrift-link" href="bird-hide.html"><span aria-hidden="true">✦</span><span><b>Also: The Bird Hide</b>A quiet wooden hut for watching birds, through the door at the back of the shop →</span></a>
     <div class="dialog-btns"><button class="primary" type="button" data-close-dialog autofocus>Start shopping</button></div>
     
     <p style="text-align:center;margin-top:16px"><a href="ka.html" style="color:var(--brand);font-weight:600">Built by Tan Kwan Ann →</a></p>
@@ -1637,10 +1640,42 @@ function startWorld(THREE) {
     redraw();
   }, undefined, () => console.info('The portrait could not be loaded; leaving the back wall bare.'));
 
+  // The back door to the bird hide (bird-hide.html), on the back wall beside the portrait. Clicking it walks you there, opens it and changes page.
+  const hideDoor = { x: 3.1, z: -HALF_D + 0.07, spot: { x: 3.1, z: -HALF_D + 1.4 } };
+  {
+    const g = new THREE.Group(); g.position.set(hideDoor.x, 0, hideDoor.z); scene.add(g);
+    const wood = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); for (let i = 0; i < h / 7; i++) { ctx.fillStyle = `rgba(30,16,4,${0.05 + (i * 37 % 10) / 90})`; ctx.fillRect(x, y + (i * 53 % h), w, 2); } };
+    const dawn = (ctx, x, y, w, h) => {      // a glimpse of the wetland
+      const s = ctx.createLinearGradient(0, y, 0, y + h); s.addColorStop(0, '#8fb3bd'); s.addColorStop(0.5, '#f7cf93'); s.addColorStop(0.56, '#6f8468'); s.addColorStop(0.62, '#d9b27d'); s.addColorStop(1, '#4f685c'); ctx.fillStyle = s; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#fff3d2'; ctx.beginPath(); ctx.arc(x + w * 0.66, y + h * 0.42, w * 0.07, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#3c4b33'; ctx.lineWidth = 4; for (let i = 0; i < 22; i++) { const rx = x + w * ((i * 0.618) % 1), t = h * (0.18 + (i * 29 % 20) / 100); ctx.beginPath(); ctx.moveTo(rx, y + h); ctx.quadraticCurveTo(rx, y + h - t * 0.6, rx + (i % 2 ? 9 : -9), y + h - t); ctx.stroke(); }
+      ctx.strokeStyle = '#2f3b3b'; ctx.lineWidth = 5; [[0.28, 0.2, 1], [0.45, 0.27, 0.7], [0.2, 0.31, 0.6]].forEach(([bx, by, k]) => { const cx = x + w * bx, cy = y + h * by, r = w * 0.09 * k; ctx.beginPath(); ctx.moveTo(cx - r, cy - r * 0.35); ctx.quadraticCurveTo(cx - r * 0.4, cy - r * 0.6, cx, cy); ctx.quadraticCurveTo(cx + r * 0.4, cy - r * 0.6, cx + r, cy - r * 0.35); ctx.stroke(); });
+    };
+    const way = plane(1.3, 2.3, flat(canvasTexture(416, 736, (ctx, w, h) => { wood(ctx, 0, 0, w, h, '#5a4028'); dawn(ctx, 44, 44, w - 88, h - 44); }))); way.position.set(0, 1.15, 0.01); g.add(way);
+    const hinge = new THREE.Group(); hinge.position.set(-0.57, 0, 0.05); g.add(hinge); hideDoor.hinge = hinge;
+    const leaf = plane(1.14, 2.2, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, map: canvasTexture(326, 688, (ctx, w, h) => {
+      for (let i = 0; i < 4; i++) wood(ctx, i * w / 4, 0, w / 4 - 3, h, ['#8a6238', '#7c5730', '#93693d', '#80592f'][i]);
+      dawn(ctx, 50, 90, w - 100, 250); ctx.strokeStyle = '#4b331c'; ctx.lineWidth = 14; ctx.strokeRect(50, 90, w - 100, 250); ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(w / 2, 90); ctx.lineTo(w / 2, 340); ctx.stroke();
+      wood(ctx, 0, 410, w, 44, '#5f4226'); wood(ctx, 0, 620, w, 44, '#5f4226'); ctx.fillStyle = '#e9c46a'; ctx.beginPath(); ctx.arc(w - 34, 384, 13, 0, 7); ctx.fill();
+    }) })); leaf.position.set(0.57, 1.1, 0); hinge.add(leaf);
+    const sign = plane(1.5, 0.36, flat(signTexture('Bird hide', '#5a4028', 640, 154))); sign.position.set(0, 2.53, 0.03); g.add(sign);
+    const arrow = plane(0.8, 0.22, flat(signTexture('Bird hide →', '#5a4028', 640, 176))); arrow.position.set(1.42 - hideDoor.x, 1.62, 0.02); g.add(arrow);   // the door itself is hidden behind the back shelf from the aisle, so a small sign points to it
+    hideDoor.parts = [way, leaf, sign, arrow]; hideDoor.parts.forEach(m => { m.userData.hide = true; });
+  }
+  let hideOpening = false;
+  function enterHide() {
+    if (hideOpening) return; hideOpening = true;
+    const go = () => { location.href = 'bird-hide.html'; }; if (reduceMotion) { go(); return; }
+    const fade = $('hide-fade'), t0 = performance.now(); fade.hidden = false; void fade.offsetWidth; fade.classList.add('on');
+    (function swing() { const k = clamp((performance.now() - t0) / 900, 0, 1); hideDoor.hinge.rotation.y = -1.75 * k * k * (3 - 2 * k); redraw(); if (k < 1) requestAnimationFrame(swing); else go(); })();
+  }
+  const goToHide = () => { stopNav(); closeCard(); walkTo(hideDoor.spot, lookAtFrom(hideDoor.spot, { x: hideDoor.x, y: 1.35, z: hideDoor.z }), enterHide); };
+  window.addEventListener('pageshow', e => { if (e.persisted) { hideOpening = false; hideDoor.hinge.rotation.y = 0; $('hide-fade').classList.remove('on'); $('hide-fade').hidden = true; redraw(); } });   // the Back button can bring this page back exactly as it was left
+
   // -------------------------------------------------------------------------
   // Shelf units and products.
   // -------------------------------------------------------------------------
-  const clickable = [floor];
+  const clickable = [floor, ...hideDoor.parts];
   const obstacles = [];
   function addObstacle(obj) {
     const b = new THREE.Box3().setFromObject(obj);
@@ -2495,6 +2530,7 @@ function startWorld(THREE) {
   const START = { x: SHOPPERS_ON ? (Math.random() - 0.5) * 2 : 0, z: HALF_D - 1.6 };   // with other shoppers about, not everyone starts on exactly the same spot
   const pos = camera.position; pos.set(START.x, EYE, START.z);
   let yaw = 0, pitch = -0.05, nav = null, walked = 0;
+  if (new URLSearchParams(location.search).get('from') === 'hide') { pos.x = 0.5; pos.z = hideDoor.spot.z; yaw = Math.PI; const u = new URL(location.href); u.searchParams.delete('from'); history.replaceState(null, '', u); }   // coming back from the bird hide: start beside its door, looking down the shop
   const vel = { x: 0, z: 0 };
   const turnTo = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
 
@@ -2585,7 +2621,7 @@ function startWorld(THREE) {
     const hit = raycaster.intersectObjects(clickable.concat(blockers), true).find(h => h.object.visible);   // hidden price tags don't count
     if (!hit || hit.distance > 14) return null;
     const d = hit.object.userData, owner = d.tagOwners && hit.instanceId !== undefined ? d.tagOwners[hit.instanceId] : d.product;   // a price tag (one instance of the tag mesh) points at its product
-    return { product: owner, bundle: d.bundle, checkout: d.checkout, potw: d.potw, floor: d.floor, point: hit.point, item: d.list && hit.instanceId !== undefined ? d.list[hit.instanceId] : (owner && inStock(owner) ? owner.hero : null) };
+    return { product: owner, bundle: d.bundle, checkout: d.checkout, potw: d.potw, hide: d.hide, floor: d.floor, point: hit.point, item: d.list && hit.instanceId !== undefined ? d.list[hit.instanceId] : (owner && inStock(owner) ? owner.hero : null) };
   }
   const tip = $('hover-tip');
   let lookId = null, lastX = 0, lastY = 0, dragDist = 0, hoverAt = null;
@@ -2619,6 +2655,7 @@ function startWorld(THREE) {
     else if (hit && hit.bundle) { stopNav(); selectProduct(hit.bundle); }
     else if (hit && hit.checkout) { setDrawer('cart', true); }
     else if (hit && hit.potw) { stopNav(); openPotw(); }
+    else if (hit && hit.hide) goToHide();
     else if (hit && hit.floor) { closeCard(); walkTo(hit.point); }
     else closeCard();
   });
@@ -2626,8 +2663,8 @@ function startWorld(THREE) {
     if (!hoverAt) return;
     const at = hoverAt; hoverAt = null;
     const hit = pick(at.x, at.y);
-    if (!hit || !(hit.product || hit.bundle || hit.checkout || hit.potw)) { hideHover(); return; }
-    tip.textContent = hit.product ? hit.product.name : hit.bundle ? hit.bundle.name : hit.potw ? 'Picture of the week — click to see it' : 'Checkout — open your cart';
+    if (!hit || !(hit.product || hit.bundle || hit.checkout || hit.potw || hit.hide)) { hideHover(); return; }
+    tip.textContent = hit.product ? hit.product.name : hit.bundle ? hit.bundle.name : hit.potw ? 'Picture of the week — click to see it' : hit.hide ? 'Bird hide — step outside' : 'Checkout — open your cart';
     if (hit.product || hit.bundle) tip.append(el('b', { textContent: money((hit.product || hit.bundle).price) }));
     tip.hidden = false;
     tip.style.left = clamp(at.x + 14, 4, window.innerWidth - tip.offsetWidth - 4) + 'px'; tip.style.top = (at.y + 16) + 'px';
@@ -2661,6 +2698,7 @@ function startWorld(THREE) {
       if (BUNDLE_UNITS.length) mctx.fillRect(mx(BUNDLE_SHELVES.x - B_DEPTH * 1.5), mz(BUNDLE_SHELVES.z - BUNDLE_SHELVES.d / 2), B_DEPTH * 2 * MS, BUNDLE_SHELVES.d * MS);
     }
     mctx.fillStyle = '#2a9d8f'; mctx.fillRect(mx(-DOOR), MAP_H - 3, DOOR * 2 * MS, 3);
+    mctx.fillStyle = '#8a5a24'; mctx.fillRect(mx(hideDoor.x - 0.75), 0, 1.5 * MS, 4);      // the door to the bird hide
     if (nav && marker.visible) {
       mctx.strokeStyle = '#2a9d8f'; mctx.lineWidth = 1.5; mctx.setLineDash([3, 3]); mctx.beginPath(); mctx.moveTo(mx(pos.x), mz(pos.z));
       for (let i = nav.i; i < nav.path.length; i++) mctx.lineTo(mx(nav.path[i].x), mz(nav.path[i].z));

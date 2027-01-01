@@ -22,6 +22,7 @@ It is one web page (`virtual-snack-shop.html`) plus one product list
 | `tools/check-shop.mjs` | A walkability and speed check for the 3D shop (see *Checking the shop* below). |
 | `thrift.html`, `thrift.json` | The second-hand shop, *Pre-loved Corner*: a fast browse-and-order page for one-of-a-kind goods. The items and shop details are in `thrift.json`; photos go in `images/thrift/`. See *The thrift shop* below. |
 | `thrift-admin.html`, `supabase-thrift.sql` | The thrift shop's owner page, which doubles as its inventory: add and edit items with photos, reserve, mark sold, track what you paid and your profit, export. Needs the Supabase database; run `supabase-thrift.sql` once. See *The thrift shop* below. |
+| `bird-hide.html`, `birds.json` | *The Bird Hide*: a 3D wooden hide for watching your bird footage, reached through the door at the back of the snack shop. See *The bird hide* below. |
 | `qrcode.js` | The QR code library used for the PayNow code at checkout (MIT licence, by Kazuhiko Arase). |
 | `ka.html` | Tan Kwan Ann's professional page: dark, with a spinning 3D ring, an interactive 3D protein structure and a print-to-PDF résumé (two pages from the browser's print dialog). |
 | `photowalk.html`, `photowalk-feedback.html`, `supabase-photowalk.sql` | Profile Photo Walk: the sign-up page (Telegram handle → PayNow QR with the amount and reference filled in → details) and the end-of-walk feedback form. Both save to the Supabase database through three functions in `supabase-photowalk.sql`; the pages never read anyone's details. The walk shown is set by `?event=<id>` (default `tiong-bahru-2026-12-20`), with capacity, fee and refund in the `photowalk_events` table. Manage everything in `photowalk-admin.html`. |
@@ -31,6 +32,29 @@ It is one web page (`virtual-snack-shop.html`) plus one product list
 | `images/`, `Tan_Kwan_Ann_Resume.pdf` | Photos and the résumé download used by `ka.html` and `ka2.html`. `ka-og.jpg` and `ka2-og.jpg` are the pictures shown when each page's link is shared. |
 | `data/ka-8z5g.bin` | The backbone of PDB 8Z5G (11,024 amino acids, 52 chains) drawn in 3D by `ka.html`. Data from the Protein Data Bank (free to reuse, CC0). Rebuild it with `tools/make-structure.py`. |
 | `fonts/` | The page's fonts, hosted here so it loads nothing from other websites (open licence, see `fonts/LICENSES.txt`). |
+
+## The bird hide
+
+`bird-hide.html` is a many-sided wooden hut. Every clip has its own wall with its own window, and the hut has one side more than there are
+clips (for the door and the notice board), so it grows and shrinks with the exhibition: 6 to 9 sides, up to 8 clips. Windows without a clip look out on a
+painted wetland. The windows are wide, short slots and each clip hangs, huge, well outside: visitors see a slice of it from the middle of the room and all
+of it when they step up to the slot. They drag to look, use the arrows, tap a window or the floor, or use W A S D to walk, and pick up the binoculars to zoom in.
+
+The exhibition is meant to change: everything on show comes from `birds.json`. To add a clip, prepare it with
+`tools/add-bird-clip.sh <video> <start second> <end second> <name>` (trims it, makes it small, smooths the loop, removes the sound and the
+hidden location) and list it:
+
+```json
+{ "title": "The Bird Hide", "board": "Seen from this hide", "clips": [
+  { "name": "Javan myna", "latin": "Acridotheres javanicus", "place": "", "video": "videos/birds/javan-myna.mp4" }
+] }
+```
+
+- `title` and `board` (the heading on the notice board) are optional, and so is everything in a clip except `video`.
+- Wide and tall (phone held upright) clips both work. They go round the hut clockwise in the order listed, and visitors start facing the
+  middle one. Only the windows in view play, to go easy on phones.
+- `"hidden": true` keeps a clip off the page. `"sound": true` adds a sound button (prepare the clip with `KEEP_SOUND=1`; listen for voices first).
+- Google Photos links do not work here: Google does not let other websites play the files directly. Download the clip first.
 
 ## The thrift shop
 
