@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Bird Hide · Virtual Snack Shop</title>
+<meta name="description" content="Step through the back door of the Virtual Snack Shop into a wooden bird hide, and watch wild birds through the viewing slots.">
+<meta name="theme-color" content="#1b1a14">
+<link rel="icon" href="images/apple-touch-icon.png">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+<style>
+  @font-face { font-family: Bri; src: url(fonts/bricolage-grotesque-latin-wght-normal.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+  @font-face { font-family: Int; src: url(fonts/inter-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+  :root { --dark: rgba(24,22,16,.86); --paper: #f1ead8; --ink: #2a261b; --amber: #f0b64a; --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px); }
+  * { box-sizing: border-box; touch-action: manipulation; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body { background: #1b1a14; color: var(--paper); font: 15px/1.45 Int, system-ui, sans-serif; overflow: hidden; }
+  body.plain { overflow: auto; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline-offset: -4px; }
+  #view.dragging { cursor: grabbing; }
+  button, .btn { font: inherit; font-weight: 600; color: var(--paper); background: var(--dark); border: 1px solid rgba(241,234,216,.22); border-radius: 10px; min-height: 44px; min-width: 44px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; cursor: pointer; }
+  button:hover, .btn:hover { border-color: var(--amber); }
+  button[aria-pressed="true"] { background: var(--amber); color: var(--ink); border-color: var(--amber); }
+  :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+  button svg, .btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  #top { position: fixed; z-index: 3; top: calc(12px + var(--safe-t)); left: 12px; right: 12px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+  #top > * { pointer-events: auto; }
+  #foot { position: fixed; z-index: 3; left: 12px; right: 12px; bottom: calc(12px + var(--safe-b)); display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; pointer-events: none; }
+  #foot > * { pointer-events: auto; }
+  #label { background: var(--paper); color: var(--ink); border-radius: 4px; padding: 10px 14px; max-width: 360px; min-width: 0; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+  #label h1 { font: 700 19px/1.2 Bri, system-ui, sans-serif; margin: 0; overflow-wrap: anywhere; }
+  #label p { margin: 3px 0 0; font-size: 13.5px; color: #5b5340; overflow-wrap: anywhere; }
+  #tools { display: flex; gap: 8px; flex: none; }
+  #mask { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity .25s; }
+  #mask.on { opacity: 1; }
+  #mask svg { width: 100%; height: 100%; display: block; }
+  #fade { position: fixed; inset: 0; z-index: 9; background: #12110c; display: grid; place-items: center; text-align: center; padding: 24px; opacity: 1; transition: opacity .7s; }
+  #fade.gone { opacity: 0; pointer-events: none; }
+  #fade b { font: 700 24px/1.2 Bri, system-ui, sans-serif; display: block; }
+  #tip { position: fixed; z-index: 4; pointer-events: none; background: var(--dark); border-radius: 8px; padding: 5px 9px; font-size: 13px; white-space: nowrap; }
+  #plain { max-width: 760px; margin: 0 auto; padding: 84px 16px 40px; }
+  #plain h1 { font: 700 28px/1.2 Bri, system-ui, sans-serif; margin: 0 0 8px; } #plain h2 { font: 700 19px/1.2 Bri, system-ui, sans-serif; margin: 26px 0 8px; }
+  #plain video { width: 100%; border-radius: 10px; background: #000; }
+  @media (max-width: 700px) {
+    #foot { flex-direction: column; align-items: stretch; } #label { max-width: none; } #tools { justify-content: space-between; } #tools button { flex: 1; padding: 0 8px; } #tools .word { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Inside the bird hide. Drag to look around, W A S D to walk, B for binoculars."></canvas>
+<div id="mask" aria-hidden="true"><svg><defs><filter id="soft"><feGaussianBlur stdDeviation="7"/></filter><mask id="holes"><rect width="100%" height="100%" fill="#fff"/><g filter="url(#soft)" fill="#000"><circle id="eye-l"/><circle id="eye-r"/></g></mask></defs><rect width="100%" height="100%" fill="#080806" mask="url(#holes)"/></svg></div>
+<nav id="top"><a class="btn" id="leave" href="virtual-snack-shop.html?from=hide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back to shop</a></nav>
+<div id="foot">
+  <div id="label" aria-live="polite"><h1 id="name">The Bird Hide</h1><p id="about"></p></div>
+  <div id="tools">
+    <button type="button" id="prev" aria-label="Previous clip" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button type="button" id="next" aria-label="Next clip" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button type="button" id="play" aria-label="Pause" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-icon" d="M8 5v14M16 5v14"/></svg></button>
+    <button type="button" id="sound" aria-pressed="false" aria-label="Sound" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 010 6"/></svg><span class="word">Sound</span></button>
+    <button type="button" id="bino" aria-pressed="false" aria-label="Binoculars"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="16" r="4"/><circle cx="17.5" cy="16" r="4"/><path d="M10.5 15h3M4 12.800L6 5h3l1 8M20 12.800L18 5h-3l-1 8"/></svg><span class="word">Binoculars</span></button>
+  </div>
+</div>
+<div id="tip" hidden></div>
+<main id="plain" hidden></main>
+<div id="fade"><div><b>Keep quiet…</b>Opening the hide</div></div>
+
+<script type="module">
+const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// The footage list. Each clip: { name, latin, place, video, view }. "video" is a file in this repository (or an address that allows
+// other sites to read it); view is "flat" (default, an ordinary clip) or "360" (an equirectangular 360° clip).
+let CLIPS = [];
+try { const r = await fetch('birds.json', { cache: 'no-cache' }); if (r.ok) CLIPS = ((await r.json()).clips || []).filter(c => c && typeof c.video === 'string' && c.video && !c.hidden); } catch (e) { console.warn('birds.json could not be read; showing the painted wetland.', e); }
+const about = c => [c.latin, c.place].filter(Boolean).join(' · ');
+
+function plainPage() {     // no 3D on this device: the clips as ordinary videos
+  document.body.classList.add('plain'); ['view', 'foot', 'mask'].forEach(id => $(id).hidden = true);
+  const main = $('plain'), add = (tag, text) => { const n = document.createElement(tag); if (text) n.textContent = text; main.append(n); return n; };
+  add('h1', 'The Bird Hide'); add('p', CLIPS.length ? 'This device cannot show the 3D hide, so here are the clips.' : 'This device cannot show the 3D hide. Bird clips are coming soon.');
+  CLIPS.forEach(c => { add('h2', c.name || 'Bird clip'); const v = add('video'); v.controls = true; v.playsInline = true; v.preload = 'metadata'; v.src = c.video; add('p', about(c)); });
+  main.hidden = false; $('fade').classList.add('gone');
+}
+
+let THREE, renderer;
+try { THREE = await import('three'); renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); } catch (e) { console.warn('3D is not available', e); }
+if (renderer) openHide(); else plainPage();
+
+function openHide() {
+  const canvas = $('view'), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(64, 1, 0.05, 120); camera.rotation.order = 'YXZ';
+  const HW = 3.4, BACK = 1.9, FRONT = -1.9, H = 2.7, SLOT0 = 1.12, SLOT1 = 2.02, EYE = 1.56;   // the hut, in metres. The viewing slots face -z
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso; return t; };
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  // ---------------------------------------------------------------- the view outside: one big dome
+  // The clip is wrapped round the front of the dome. Around it, the dome carries on in the clip's own blurred edge colours, so there is
+  // no visible screen. With no clip, the same dome shows a painted wetland at dawn.
+  const video = document.createElement('video'); Object.assign(video, { muted: true, playsInline: true, crossOrigin: 'anonymous', preload: 'auto' }); video.setAttribute('playsinline', '');
+  const videoTex = new THREE.VideoTexture(video); videoTex.generateMipmaps = false;
+  const haze = document.createElement('canvas'); haze.width = 24; haze.height = 14; const hctx = haze.getContext('2d', { willReadFrequently: true });
+  const hazeTex = new THREE.CanvasTexture(haze); hazeTex.generateMipmaps = false; hazeTex.minFilter = THREE.LinearFilter;
+  const U = { uVideo: { value: videoTex }, uHaze: { value: hazeTex }, uMix: { value: 0 }, uArc: { value: new THREE.Vector2(2.1, 1.18) }, uRound: { value: 0 }, uTime: { value: 0 } };
+  const DOME_R = 18;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(DOME_R, 64, 40), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: U,
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `
+      precision highp float; varying vec3 vP; uniform sampler2D uVideo, uHaze; uniform float uMix, uRound, uTime; uniform vec2 uArc;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+      float fbm(vec2 p){ return noise(p)*.5 + noise(p*2.1)*.27 + noise(p*4.3)*.15 + noise(p*8.7)*.08; }
+      vec3 land(float az, float el){                          // sky, far hills and mangroves above the waterline
+        vec2 sun = vec2(az + .45, el - .13); float d = length(sun);
+        vec3 c = mix(vec3(.98,.80,.55), vec3(.52,.67,.74), smoothstep(0., .75, el)); c = mix(c, vec3(.36,.52,.66), smoothstep(.6, 1.4, el));
+        c += vec3(1.,.62,.25) * exp(-d*4.5) * .5; c = mix(c, vec3(1.,.95,.80), smoothstep(.062, .054, d));
+        c = mix(c, vec3(1.,.90,.76), smoothstep(.45, .85, fbm(vec2(az*2.2 + uTime*.004, el*9.))) * .45 * smoothstep(.02, .3, el));
+        float wx = az*3.;
+        c = mix(c, vec3(.67,.68,.62), smoothstep(.004, -.004, el - (.07 + .07*fbm(vec2(wx*.8, 1.)))));
+        c = mix(c, vec3(.45,.52,.44), smoothstep(.005, -.005, el - (.03 + .075*fbm(vec2(wx*2.2, 5.)))));
+        c = mix(c, vec3(.22,.31,.23), smoothstep(.006, -.006, el - (.005 + .085*fbm(vec2(wx*5., 9.)) + .02*noise(vec2(wx*40., 2.)))));
+        return mix(c, vec3(.97,.84,.64), .42*exp(-abs(el)*22.)); }
+      void main(){
+        vec3 d = normalize(vP); float az = atan(d.x, -d.z), flatLen = length(d.xz), el = atan(d.y, flatLen); vec3 col;
+        if (uMix < 1.) {
+          if (el > 0.) col = land(az, el);
+          else { float rip = (noise(vec2(az*26., -7./(el-.02) + uTime*.5)) - .5) * .05 * smoothstep(0., -.25, el); col = land(az + rip*.5, -el*.9 + abs(rip)) * mix(vec3(.9,.92,.9), vec3(.42,.5,.46), smoothstep(0., -.75, el)); }
+        }
+        if (uMix > 0.) {
+          vec2 uv = uRound > .5 ? vec2(az/6.2831853 + .5, el/3.14159265 + .5) : vec2(az/uArc.x + .5, d.y/max(flatLen, .001)/uArc.y + .5);
+          vec3 v = texture2D(uVideo, clamp(uv, 0., 1.)).rgb;
+          if (uRound < .5) { vec2 e = min(uv, 1. - uv) * uArc; float inside = smoothstep(0., .10, min(e.x, e.y)); vec2 away = max(abs(uv - .5) - .5, 0.) * uArc; vec2 huv = uv; huv.x = abs(mod(uv.x + 1., 2.) - 1.); v = mix(texture2D(uHaze, clamp(huv, .03, .97)).rgb * (1. - .45*smoothstep(0., 1.4, length(away))), v, inside); }
+          col = mix(col, v, uMix);
+        }
+        gl_FragColor = vec4(col, 1.);      // clip colours pass straight through, unchanged
+      }` }));
+  dome.position.y = EYE; dome.renderOrder = -1; scene.add(dome);
+
+  // ---------------------------------------------------------------- the hut
+  const plank = (base, n, across) => canvasTex(512, 512, (c, w, h) => {
+    for (let i = 0; i < n; i++) {
+      const y = i * h / n, l = 0.82 + rnd() * 0.3; c.fillStyle = `rgb(${base.map(v => Math.round(v * l)).join()})`; c.fillRect(0, y, w, h / n);
+      for (let k = 0; k < 26; k++) { c.strokeStyle = `rgba(${rnd() > .5 ? '20,12,4' : '255,225,170'},${0.04 + rnd() * 0.08})`; c.lineWidth = 0.6 + rnd() * 1.6; const gy = y + rnd() * h / n; c.beginPath(); c.moveTo(0, gy); c.bezierCurveTo(w * .3, gy + rnd() * 6 - 3, w * .7, gy + rnd() * 6 - 3, w, gy); c.stroke(); }
+      if (rnd() > .5) { c.fillStyle = 'rgba(30,16,6,.5)'; c.beginPath(); c.ellipse(rnd() * w, y + h / n / 2, 9, 5, 0, 0, 7); c.fill(); }
+      c.fillStyle = 'rgba(10,6,2,.75)'; c.fillRect(0, y, w, 3);
+    }
+  });
+  const wallTex = plank([138, 104, 68], 6), floorTex = plank([112, 88, 62], 5), darkTex = plank([92, 68, 44], 3);
+  const wood = (tex, rx, ry) => { const t = tex.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.needsUpdate = true; return new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }); };
+  const solid = [], clickable = [];
+  const box = (w, h, d, x, y, z, m, to = scene) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); to.add(b); return b; };
+  const wm = (w, h) => wood(wallTex, w / 1.6, h / 1.0), beam = wood(darkTex, 2, 0.5);
+  const wallBox = (w, h, d, x, y, z) => solid.push(box(w, h, d, x, y, z, wm(Math.max(w, d), h)));
+  wallBox(HW * 2, SLOT0, 0.1, 0, SLOT0 / 2, FRONT); wallBox(HW * 2, H - SLOT1, 0.1, 0, (H + SLOT1) / 2, FRONT); wallBox(HW * 2, H, 0.1, 0, H / 2, BACK);
+  const S0 = -1.3, S1 = 0.5;     // the side walls have a slot too, near the front
+  [-1, 1].forEach(s => { const x = s * HW; wallBox(0.1, SLOT0, BACK - FRONT, x, SLOT0 / 2, 0); wallBox(0.1, H - SLOT1, BACK - FRONT, x, (H + SLOT1) / 2, 0); wallBox(0.1, SLOT1 - SLOT0, S0 - FRONT, x, (SLOT0 + SLOT1) / 2, (S0 + FRONT) / 2); wallBox(0.1, SLOT1 - SLOT0, BACK - S1, x, (SLOT0 + SLOT1) / 2, (S1 + BACK) / 2); });
+  [-HW, -1.2, 1.2, HW].forEach(x => solid.push(box(0.13, H, 0.16, x, H / 2, FRONT, beam)));
+  // propped-up shutters over the front slots, seen edge-on from inside
+  [-2.28, 0, 2.28].forEach(x => { const f = box(1.95, 0.05, 0.62, x, SLOT1 + 0.2, FRONT - 0.33, beam); f.rotation.x = 0.55; });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, BACK - FRONT), wood(floorTex, 3, 3)); floor.rotation.x = -Math.PI / 2; floor.userData.floor = true; scene.add(floor); solid.push(floor);
+  const roof = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, BACK - FRONT), wood(darkTex, 3, 4)); roof.rotation.x = Math.PI / 2; roof.position.y = H; scene.add(roof); solid.push(roof);
+  for (let x = -2.6; x <= 2.7; x += 1.3) box(0.1, 0.14, BACK - FRONT, x, H - 0.07, 0, beam);
+  solid.push(box(HW * 2 - 0.1, 0.05, 0.36, 0, SLOT0 - 0.02, FRONT + 0.2, wood(wallTex, 4, 0.17)));       // the elbow shelf
+  solid.push(box(3.0, 0.06, 0.34, 0, 0.5, -0.75, wood(wallTex, 2, 0.17))); [-1.3, 0, 1.3].forEach(x => box(0.08, 0.48, 0.28, x, 0.24, -0.75, beam));   // the bench
+
+  // binoculars resting on the shelf
+  const bino = new THREE.Group(); bino.position.set(0.55, SLOT0 + 0.065, FRONT + 0.22); bino.rotation.y = 0.5; scene.add(bino);
+  const rubber = new THREE.MeshStandardMaterial({ color: 0x23271f, roughness: 0.6 }), lens = new THREE.MeshStandardMaterial({ color: 0x4d7c86, roughness: 0.1, metalness: 0.5 });
+  [-1, 1].forEach(s => [[0.042, 0.036, 0.11, -0.03], [0.026, 0.03, 0.08, 0.065]].forEach(([a, b, l, z], i) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(a, b, l, 20), rubber); m.rotation.x = -Math.PI / 2; m.position.set(s * 0.05, 0, z); bino.add(m); if (!i) { const g = new THREE.Mesh(new THREE.CircleGeometry(0.036, 20), lens); g.rotation.y = Math.PI; g.position.set(s * 0.05, 0, z - 0.056); bino.add(g); } }));
+  box(0.07, 0.025, 0.06, 0, 0.005, 0, rubber, bino); const binoHit = box(0.3, 0.2, 0.3, 0, 0.03, 0, new THREE.MeshBasicMaterial({ visible: false }), bino); binoHit.userData = { act: 'bino', tip: 'Pick up the binoculars' }; clickable.push(binoHit);
+
+  // back wall: the way out, and the notice board
+  const door = new THREE.Group(); door.position.set(1.9, 0, BACK - 0.06); door.rotation.y = Math.PI; scene.add(door);
+  box(1.12, 2.16, 0.06, 0, 1.08, 0, beam, door); const leaf = box(0.94, 2.04, 0.06, 0, 1.03, 0.03, new THREE.MeshStandardMaterial({ color: 0x2a9d8f, roughness: 0.7 }), door);
+  [0.55, 1.5].forEach(y => box(0.7, y > 1 ? 0.8 : 0.62, 0.02, 0, y, 0.065, new THREE.MeshStandardMaterial({ color: 0x23857a, roughness: 0.75 }), door)); const knob = new THREE.Mesh(new THREE.SphereGeometry(0.04, 16, 10), new THREE.MeshStandardMaterial({ color: 0xe9c46a, roughness: 0.3, metalness: 0.6 })); knob.position.set(0.38, 1.0, 0.1); door.add(knob);
+  const board = (w, h, x, y, px, draw) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: canvasTex(px, Math.round(px * h / w), draw), roughness: 0.9, emissive: 0xffffff, emissiveIntensity: 0.25 })); m.material.emissiveMap = m.material.map; m.position.set(x, y, BACK - 0.075); m.rotation.y = Math.PI; scene.add(m); return m; };
+  const font = (w, s) => `${w} ${s}px Bri, system-ui, sans-serif`;
+  const fit = (c, text, w) => { if (c.measureText(text).width <= w) return text; while (text && c.measureText(text + '…').width > w) text = text.slice(0, -1); return text + '…'; };
+  const makeBoards = () => {
+    const sign = board(1.12, 0.26, 1.9, 2.32, 640, (c, w, h) => { c.fillStyle = '#f1ead8'; c.fillRect(0, 0, w, h); c.fillStyle = '#2a261b'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = font(700, 66); c.fillText('Back to the snacks', w / 2, h / 2 + 4); });
+    [leaf, sign].forEach(m => { m.userData = { act: 'leave', tip: 'Back to the snack shop' }; clickable.push(m); });
+    board(2.7, 1.45, -1.15, 1.58, 1400, (c, w, h) => {
+      c.fillStyle = '#4a3823'; c.fillRect(0, 0, w, h); c.fillStyle = '#f1ead8'; c.fillRect(26, 26, w - 52, h - 52); c.fillStyle = '#2a261b'; c.textBaseline = 'alphabetic';
+      c.font = font(700, 92); c.fillText('Seen from this hide', 84, 150); c.font = font(400, 44); c.fillStyle = '#5b5340';
+      if (!CLIPS.length) { c.fillText('The first bird clips are on their way.', 84, 240); c.fillText('Until then, enjoy the painted wetland.', 84, 300); return; }
+      CLIPS.slice(0, 12).forEach((b, i) => { const x = 84 + (i > 5 ? 640 : 0), y = 246 + (i % 6) * 78, cw = CLIPS.length > 6 ? 590 : 1200; c.fillStyle = '#2a261b'; c.font = font(600, 48); c.fillText(fit(c, b.name || 'Bird clip', cw), x, y); });
+    });
+  };
+  document.fonts.load('700 40px Bri').catch(() => {}).then(() => { makeBoards(); });
+
+  // ---------------------------------------------------------------- painted-wetland extras (hidden while a clip plays)
+  const wild = new THREE.Group(); scene.add(wild);
+  const WATER = -1.1;     // how far below the hut floor the water is
+  {
+    const N = 900, geo = new THREE.PlaneGeometry(0.05, 1, 1, 3); geo.translate(0, 0.5, 0);
+    const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) * (1 - y * 0.85)); p.setZ(i, y * y * 0.18); }
+    const reedMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }); reedMat.onBeforeCompile = s => { s.uniforms.uTime = U.uTime; s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.x += sin(uTime*1.1 + instanceMatrix[3].x*1.7 + instanceMatrix[3].z) * .06 * position.y * position.y;'); };
+    const reeds = new THREE.InstancedMesh(geo, reedMat, N), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), col = new THREE.Color();
+    for (let i = 0; i < N; i++) { const clump = Math.floor(i / 45), a = -1.75 + 3.5 * ((clump * 0.618) % 1) + (rnd() - .5) * 0.22, r = 5.5 + (clump % 4) * 1.7 + rnd() * 1.2; e.set(0, rnd() * 6.3, 0); q.setFromEuler(e); const h = 1.1 + rnd() * 1.1 + (r - 5) * 0.09; m.compose(new THREE.Vector3(Math.sin(a) * r, WATER, -Math.cos(a) * r), q, new THREE.Vector3(1, h, 1)); reeds.setMatrixAt(i, m); reeds.setColorAt(i, col.setHSL(0.17 + rnd() * 0.07, 0.34, 0.15 + rnd() * 0.13)); }
+    reeds.frustumCulled = false; wild.add(reeds);
+  }
+  const feather = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide, ...o });
+  const blob = (r, sx, sy, sz, x, y, z, m, to) => { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 12), m); b.scale.set(sx, sy, sz); b.position.set(x, y, z); to.add(b); return b; };
+  const tube = (pts, r, m, to) => { const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 24, r, 8), m); to.add(t); return t; };
+  // An egret wading in the shallows. Its front is +x.
+  const egret = new THREE.Group(), white = feather(0xfffdf4, { emissive: 0x6f6c60 }), black = feather(0x25241f), yellow = feather(0xe0a92e); egret.position.set(1.1, WATER - 0.12, -9.4); egret.scale.setScalar(1.75); wild.add(egret);
+  blob(0.2, 1.55, 0.85, 0.75, 0, 0.72, 0, white, egret); const tail = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.36, 10), white); tail.rotation.z = Math.PI / 2 + 0.25; tail.position.set(-0.36, 0.66, 0); egret.add(tail); [-0.05, 0.07].forEach((z, i) => tube([[i * 0.08, 0.62, z], [i * 0.1 - 0.05, 0.32, z], [i * 0.1, 0, z]], 0.012, black, egret));
+  const neck = new THREE.Group(); neck.position.set(0.24, 0.76, 0); egret.add(neck); tube([[0, 0, 0], [0.14, 0.14, 0], [0.04, 0.34, 0], [0.12, 0.52, 0]], 0.032, white, neck); blob(0.055, 1.35, 0.95, 0.9, 0.15, 0.55, 0, white, neck); const bill = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.2, 8), yellow); bill.rotation.z = -Math.PI / 2 - 0.1; bill.position.set(0.31, 0.54, 0); neck.add(bill); [-1, 1].forEach(s => blob(0.009, 1, 1, 1, 0.19, 0.565, s * 0.044, black, neck));
+  // A kingfisher on a post. Its front is +x.
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.5, 10), feather(0x4a3a28)); post.position.set(-1.25, WATER + 1.2, -4.6); wild.add(post);
+  const king = new THREE.Group(), blue = feather(0x1f86b8), orange = feather(0xd9762b), chest = feather(0xf3ead9), red = feather(0xc8402a); king.position.set(-1.25, WATER + 2.45, -4.6); king.scale.setScalar(1.35); wild.add(king);
+  { const k = new THREE.Group(); k.rotation.z = 0.55; k.position.y = 0.1; king.add(k); blob(0.075, 1.35, 1, 0.95, 0, 0, 0, orange, k); blob(0.07, 1.4, 0.85, 1.02, -0.02, 0.022, 0, blue, k); const t = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.012, 0.04), blue); t.position.set(-0.15, 0, 0); k.add(t); }
+  const head = new THREE.Group(); head.position.set(0.06, 0.2, 0); king.add(head); blob(0.055, 1.12, 1, 1, 0, 0, 0, blue, head); blob(0.04, 1, 0.8, 1.05, 0.02, -0.03, 0, chest, head); const kb = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.14, 8), red); kb.rotation.z = -Math.PI / 2; kb.position.set(0.115, -0.005, 0); head.add(kb); [-1, 1].forEach(s => blob(0.009, 1, 1, 1, 0.032, 0.01, s * 0.046, black, head));
+  // A loose flock crossing the sky.
+  const flock = Array.from({ length: 9 }, (_, i) => {
+    const g = new THREE.Group(); blob(0.1, 2.3, 0.7, 0.7, 0, 0, 0, white, g); blob(0.045, 2.2, 0.9, 0.9, 0.28, 0.02, 0, white, g); const b = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.14, 6), yellow); b.rotation.z = -Math.PI / 2; b.position.set(0.42, 0.02, 0); g.add(b);
+    const wing = s => { const a = new THREE.Group(), shape = new THREE.Shape([[0.13, 0], [0.11, 0.34], [-0.04, 0.72], [-0.11, 0.36], [-0.13, 0]].map(p => new THREE.Vector2(...p))); const m = new THREE.Mesh(new THREE.ShapeGeometry(shape), white); m.rotation.x = s * Math.PI / 2; a.add(m); g.add(a); return a; };
+    g.userData = { L: wing(-1), R: wing(1), off: (i % 2 ? 1 : -1) * Math.ceil(i / 2), back: Math.ceil(i / 2), ph: rnd() * 6 }; wild.add(g); return g;
+  });
+  const animateWild = t => {
+    flock.forEach(g => { const u = g.userData, x = ((t * 0.9 + 6 - u.back * 0.85 + 400) % 34) - 17; g.position.set(x, 3.1 + u.off * 0.12 + Math.sin(t * 0.5 + u.ph) * 0.15, -11 + u.off * 0.55); const f = Math.sin(t * 5.2 + u.ph) * 0.62 + 0.12; u.L.rotation.x = f; u.R.rotation.x = -f; g.rotation.z = Math.sin(t * 0.5 + u.ph) * 0.06; });
+    const c = t % 11, dip = c > 7 && c < 9.4 ? Math.sin((c - 7) / 2.4 * Math.PI) ** 0.7 : 0; neck.rotation.z = -1.75 * dip + Math.sin(t * 0.8) * 0.05; egret.position.x = 1.1 + Math.sin(t * 0.09) * 0.7; egret.rotation.y = Math.cos(t * 0.09) > 0 ? 0.25 : Math.PI - 0.25;
+    head.rotation.y = [0.5, -0.7, 0.1, -0.3, 0.9][Math.floor(t / 1.7) % 5]; king.position.y = WATER + 2.45 + (Math.floor(t / 1.7) % 3 === 0 ? Math.abs(Math.sin(t * 9)) * 0.012 : 0);
+  };
+
+  // ---------------------------------------------------------------- light: it all comes in through the slots
+  scene.add(new THREE.HemisphereLight(0xfff0d8, 0x5b452c, 0.95)); const day = new THREE.PointLight(0xffdcae, 9, 9, 1.6); day.position.set(0, 1.55, FRONT + 0.45); scene.add(day); const sunLight = new THREE.DirectionalLight(0xffe2b8, 1.1); sunLight.position.set(-3, 4, 5); wild.add(sunLight);
+  const dayBase = new THREE.Color(0xffdcae), dayNow = new THREE.Color();
+  function readHaze() {       // copy the clip at thumbnail size: it colours the sky around the clip and the light inside the hut
+    try { hctx.filter = 'none'; hctx.drawImage(video, 0, 0, haze.width, haze.height); const d = hctx.getImageData(0, 0, haze.width, haze.height).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } const n = d.length / 4 * 255; dayNow.setRGB(0.25 + r / n, 0.25 + g / n, 0.25 + b / n, THREE.SRGBColorSpace); hazeTex.needsUpdate = true; } catch (e) { dayNow.copy(dayBase); }
+  }
+
+  // ---------------------------------------------------------------- clips
+  let at = -1, ready = false, wantPlay = !reduceMotion, failed = 0, way = 1;
+  const label = (name, text) => { $('name').textContent = name; $('about').textContent = text; $('about').hidden = !text; };
+  const paused = () => CLIPS.length ? video.paused : !wantPlay;
+  function playIcon() { const p = paused(); $('play').setAttribute('aria-label', p ? 'Play' : 'Pause'); $('play-icon').setAttribute('d', p ? 'M7 5l12 7-12 7z' : 'M8 5v14M16 5v14'); }
+  const start = () => { if (wantPlay && CLIPS.length) video.play().catch(() => playIcon()); };      // some phones only allow this after a tap; see pointerdown
+  function show(i) { at = (i + CLIPS.length) % CLIPS.length; const c = CLIPS[at]; ready = false; video.loop = CLIPS.length === 1; video.src = c.video; video.load(); label(c.name || 'Bird clip', about(c)); start(); }
+  video.addEventListener('loadeddata', () => { const aspect = video.videoWidth / video.videoHeight || 16 / 9, arc = Math.min(2.1, aspect * 1.45); U.uArc.value.set(arc, arc / aspect); U.uRound.value = CLIPS[at].view === '360' ? 1 : 0; ready = true; failed = 0; videoTex.needsUpdate = true; readHaze(); });
+  ['play', 'pause'].forEach(e => video.addEventListener(e, playIcon));
+  video.addEventListener('ended', () => { way = 1; show(at + 1); });
+  video.addEventListener('error', () => { ready = false; console.warn('Could not play', CLIPS[at].video, video.error && video.error.message); if (++failed < CLIPS.length) show(at + way); else label(CLIPS[at].name || 'Bird clip', 'This clip could not be played here. Please try again later.'); });
+  if (CLIPS.length) { ['play', 'sound'].forEach(id => $(id).hidden = false); if (CLIPS.length > 1) ['prev', 'next'].forEach(id => $(id).hidden = false); show(0); }
+  else { $('play').hidden = false; label('The Bird Hide', 'A painted wetland for now. Real bird clips are coming soon.'); }
+  playIcon();
+  $('prev').onclick = () => { failed = 0; way = -1; show(at - 1); }; $('next').onclick = () => { failed = 0; way = 1; show(at + 1); };
+  $('play').onclick = () => { wantPlay = paused(); if (wantPlay) start(); else video.pause(); playIcon(); };
+  $('sound').onclick = () => { video.muted = !video.muted; $('sound').setAttribute('aria-pressed', String(!video.muted)); };
+
+  // ---------------------------------------------------------------- looking, walking, binoculars
+  const pos = { x: 0, z: -0.15 }; let yaw = 0, pitch = 0.02, zoomed = false, zoom = 3.2, fovNow = 64, goal = null, leaving = false; const keys = {};
+  const baseFov = () => innerHeight > innerWidth ? 78 : 64;
+  function setBino(on) { zoomed = on; $('bino').setAttribute('aria-pressed', String(on)); $('mask').classList.toggle('on', on); bino.visible = !on; if (on) { goal = { x: clamp(pos.x, -2.9, 2.9), z: FRONT + 0.55 }; if (Math.abs(yaw) > 1.1) yaw = 0; } }
+  $('bino').onclick = () => setBino(!zoomed);
+  function leave(e) { if (e && (e.ctrlKey || e.metaKey || e.shiftKey)) return; if (e) e.preventDefault(); if (leaving) return; leaving = true; video.pause(); $('fade').querySelector('b').textContent = 'Back to the snacks…'; $('fade').querySelector('div').lastChild.textContent = ''; $('fade').classList.remove('gone'); setTimeout(() => { location.href = 'virtual-snack-shop.html?from=hide'; }, reduceMotion ? 0 : 650); }
+  $('leave').onclick = leave;
+  addEventListener('pageshow', e => { if (e.persisted) { leaving = false; $('fade').classList.add('gone'); start(); } });
+  const ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+  const pick = (x, y) => { ray.setFromCamera(v2.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), camera); const h = ray.intersectObjects(clickable.concat(solid), false)[0]; return h ? { ...h.object.userData, point: h.point } : null; };
+  const fingers = new Map(); let moved = 0, pinch = 0;
+  canvas.addEventListener('pointerdown', e => { if (video.paused && wantPlay) start(); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (fingers.size === 1) moved = 0; pinch = 0; $('tip').hidden = true; canvas.setPointerCapture(e.pointerId); canvas.classList.add('dragging'); });
+  canvas.addEventListener('pointermove', e => {
+    const f = fingers.get(e.pointerId);
+    if (!f) { if (e.pointerType === 'mouse') { const h = zoomed ? null : pick(e.clientX, e.clientY), t = $('tip'); t.hidden = !(h && h.act); canvas.style.cursor = h && h.act ? 'pointer' : ''; if (h && h.act) { t.textContent = h.tip; t.style.left = clamp(e.clientX + 14, 4, innerWidth - t.offsetWidth - 4) + 'px'; t.style.top = e.clientY + 16 + 'px'; } } return; }
+    const dx = e.clientX - f.x, dy = e.clientY - f.y; f.x = e.clientX; f.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+    if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) zoomBy(d / pinch); pinch = d; return; }
+    if (moved > 6) { const k = 0.0052 * fovNow / 64; yaw += dx * k; pitch = clamp(pitch + dy * k, -1.1, 1.1); }
+  });
+  const lift = e => { if (!fingers.delete(e.pointerId)) return; canvas.classList.remove('dragging'); if (fingers.size || moved > 6 || e.type !== 'pointerup') { if (fingers.size) moved = 99; return; } const h = pick(e.clientX, e.clientY); if (zoomed || !h) return; if (h.act === 'leave') leave(); else if (h.act === 'bino') setBino(true); else if (h.floor) goal = { x: h.point.x, z: h.point.z }; };
+  canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift); canvas.addEventListener('pointerleave', () => { $('tip').hidden = true; });
+  function zoomBy(k) { if (!zoomed) { if (k > 1.02) setBino(true); return; } zoom = clamp(zoom * k, 1.6, 7); if (zoom <= 1.6 && k < 1) { zoom = 3.2; setBino(false); } }
+  canvas.addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(-clamp(e.deltaY, -120, 120) * 0.0016)); }, { passive: false });
+  addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); if (k === 'escape') setBino(false); if (k === 'b' && !e.repeat) setBino(!zoomed); if (document.activeElement === canvas || document.activeElement === document.body) { keys[k] = true; if (k.startsWith('arrow')) e.preventDefault(); } });
+  addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+  function size() {
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight;
+    const w = innerWidth, h = innerHeight, wide = w > h, r = wide ? h * 0.44 : w * 0.47, off = wide ? r * 0.62 : 0; $('eye-l').setAttribute('cx', w / 2 - off); $('eye-r').setAttribute('cx', w / 2 + off); ['eye-l', 'eye-r'].forEach(id => { $(id).setAttribute('cy', h * (wide ? 0.48 : 0.44)); $(id).setAttribute('r', r); });
+  }
+  addEventListener('resize', size); size();
+
+  const clock = new THREE.Clock(); let first = true, wildT = 3, frame = 0;
+  function tick() {
+    requestAnimationFrame(tick); const dt = Math.min(clock.getDelta(), 0.1), ease = k => reduceMotion ? 1 : 1 - Math.exp(-dt * k);
+    const f = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), r = (keys.d ? 1 : 0) - (keys.a ? 1 : 0), turn = (keys.arrowleft ? 1 : 0) - (keys.arrowright ? 1 : 0); yaw += turn * 1.6 * dt * fovNow / 64;
+    if ((f || r) && !zoomed) { goal = null; const s = 1.9 * dt / Math.hypot(f, r); pos.x += (-Math.sin(yaw) * f + Math.cos(yaw) * r) * s; pos.z += (-Math.cos(yaw) * f - Math.sin(yaw) * r) * s; }
+    if (goal) { pos.x += (goal.x - pos.x) * ease(4); pos.z += (goal.z - pos.z) * ease(4); if (Math.hypot(goal.x - pos.x, goal.z - pos.z) < 0.01) goal = null; }
+    pos.x = clamp(pos.x, -HW + 0.45, HW - 0.45); pos.z = clamp(pos.z, FRONT + 0.5, BACK - 0.5);
+    const want = zoomed ? baseFov() / zoom : baseFov(); fovNow += (want - fovNow) * ease(9); camera.fov = fovNow; camera.updateProjectionMatrix();
+    camera.position.set(pos.x, EYE, pos.z); camera.rotation.set(pitch, yaw, 0);
+    U.uMix.value = clamp(U.uMix.value + (ready ? 1 : -1) * (reduceMotion ? 1 : dt * 1.6), 0, 1); wild.visible = U.uMix.value < 0.5;
+    if (wantPlay || CLIPS.length) { if (wantPlay) wildT += dt; } U.uTime.value = wildT; if (wild.visible) animateWild(wildT);
+    if (ready && !video.paused && frame++ % 6 === 0) readHaze();
+    day.color.lerp(ready ? dayNow : dayBase, ease(3));
+    renderer.render(scene, camera);
+    if (first) { first = false; $('fade').classList.add('gone'); window.__hideReady = true; }
+  }
+  tick();
+  if (new URLSearchParams(location.search).has('debug')) window.__dbg = { pos, video, U, renderer, clickable, camera, THREE, look: (y, p, x, z) => { yaw = y; pitch = p; if (x !== undefined) { pos.x = x; pos.z = z; } }, setBino, at: () => at, get yaw() { return yaw; } };
+}
+</script>
+</body>
+</html>

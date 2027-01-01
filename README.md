@@ -22,6 +22,7 @@ It is one web page (`virtual-snack-shop.html`) plus one product list
 | `tools/check-shop.mjs` | A walkability and speed check for the 3D shop (see *Checking the shop* below). |
 | `thrift.html`, `thrift.json` | The second-hand shop, *Pre-loved Corner*: a fast browse-and-order page for one-of-a-kind goods. The items and shop details are in `thrift.json`; photos go in `images/thrift/`. See *The thrift shop* below. |
 | `thrift-admin.html`, `supabase-thrift.sql` | The thrift shop's owner page, which doubles as its inventory: add and edit items with photos, reserve, mark sold, track what you paid and your profit, export. Needs the Supabase database; run `supabase-thrift.sql` once. See *The thrift shop* below. |
+| `bird-hide.html`, `birds.json` | *The Bird Hide*: a 3D wooden hide for watching your bird footage, reached through the door at the back of the snack shop. See *The bird hide* below. |
 | `qrcode.js` | The QR code library used for the PayNow code at checkout (MIT licence, by Kazuhiko Arase). |
 | `ka.html` | Tan Kwan Ann's professional page: dark, with a spinning 3D ring, an interactive 3D protein structure and a print-to-PDF résumé (two pages from the browser's print dialog). |
 | `photowalk.html`, `photowalk-feedback.html`, `supabase-photowalk.sql` | Profile Photo Walk: the sign-up page (Telegram handle → PayNow QR with the amount and reference filled in → details) and the end-of-walk feedback form. Both save to the Supabase database through three functions in `supabase-photowalk.sql`; the pages never read anyone's details. The walk shown is set by `?event=<id>` (default `tiong-bahru-2026-12-20`), with capacity, fee and refund in the `photowalk_events` table. Manage everything in `photowalk-admin.html`. |
@@ -31,6 +32,25 @@ It is one web page (`virtual-snack-shop.html`) plus one product list
 | `images/`, `Tan_Kwan_Ann_Resume.pdf` | Photos and the résumé download used by `ka.html` and `ka2.html`. `ka-og.jpg` and `ka2-og.jpg` are the pictures shown when each page's link is shared. |
 | `data/ka-8z5g.bin` | The backbone of PDB 8Z5G (11,024 amino acids, 52 chains) drawn in 3D by `ka.html`. Data from the Protein Data Bank (free to reuse, CC0). Rebuild it with `tools/make-structure.py`. |
 | `fonts/` | The page's fonts, hosted here so it loads nothing from other websites (open licence, see `fonts/LICENSES.txt`). |
+
+## The bird hide
+
+`bird-hide.html` is a small wooden hut with viewing slots. Your footage fills the landscape outside, and the sky around each clip
+takes on the clip's own colours, so you don't see the edge of a screen. Visitors drag to look, tap the floor or use W A S D to walk, and pick up
+the binoculars to zoom in. Until there is footage it shows a painted wetland with a few animated birds.
+
+Put the clips in `videos/birds/` and list them in `birds.json`:
+
+```json
+{ "clips": [
+  { "name": "Collared kingfisher", "latin": "Todiramphus chloris", "place": "Sungei Buloh", "video": "videos/birds/kingfisher.mp4" }
+] }
+```
+
+- Only `video` is required. Add `"view": "360"` for a 360° clip, or `"hidden": true` to keep a clip off the page.
+- Use H.264 `.mp4` files, 1080p, ideally under 15 MB each. Many phones record HEVC, which some browsers cannot play, so convert those first.
+- Google Photos links do not work here: Google does not let other websites play the files directly. Download the clip and add the file.
+- Several clips play one after another; a single clip loops. Clips start silent, with a sound button.
 
 ## The thrift shop
 
